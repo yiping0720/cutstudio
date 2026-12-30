@@ -1,0 +1,2337 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CutStudio" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0c0c0f" />
+  <title>CutStudio — 跨平台智慧影片剪輯</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #0c0c0f;
+      --bg-panel: #141418;
+      --bg-card: #1d1d24;
+      --bg-hover: #282833;
+      --border: #2a2a35;
+      --accent: #00d4ff;
+      --accent-2: #8b5cf6;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      height: 100vh;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    @supports (height: 100dvh) {
+      html, body { height: 100dvh; }
+    }
+
+    input, textarea, select {
+      -webkit-user-select: text;
+      user-select: text;
+      font-size: 16px; /* Prevent iOS Safari auto-zoom on input focus */
+    }
+    @media (min-width: 768px) {
+      input, textarea, select { font-size: 12px; }
+    }
+
+    button, a, select { touch-action: manipulation; }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #111115; }
+    ::-webkit-scrollbar-thumb { background: #32323e; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #4b4b5c; }
+
+    /* Range Slider — Touch friendly */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      background: #2f2f3c;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      border: 2px solid #0c0c0f;
+      box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.22);
+    }
+
+    .panel { background: var(--bg-panel); border-color: var(--border); }
+    .card { background: var(--bg-card); border: 1px solid var(--border); }
+    .card:hover { background: var(--bg-hover); }
+
+    .safe-header {
+      padding-top: var(--safe-top);
+      padding-left: max(0.75rem, var(--safe-left));
+      padding-right: max(0.75rem, var(--safe-right));
+    }
+    .safe-bottom-nav {
+      padding-bottom: max(0.35rem, var(--safe-bottom));
+      padding-left: var(--safe-left);
+      padding-right: var(--safe-right);
+    }
+
+    .nav-tab-active {
+      color: var(--accent);
+      background: rgba(0, 212, 255, 0.12);
+    }
+    @media (min-width: 1024px) {
+      .nav-tab-active { border-left: 2px solid var(--accent); }
+    }
+
+    /* Timeline Clips */
+    .tl-clip {
+      position: absolute;
+      top: 5px;
+      bottom: 5px;
+      border-radius: 7px;
+      cursor: grab;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      border: 1.5px solid transparent;
+      touch-action: none;
+      transition: border-color 0.12s, box-shadow 0.12s;
+    }
+    .tl-clip:active { cursor: grabbing; }
+    .tl-clip.selected {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.85), 0 4px 14px rgba(0, 0, 0, 0.5);
+      z-index: 20;
+    }
+    .tl-clip-video { background: linear-gradient(135deg, #164e63 0%, #0f766e 100%); }
+    .tl-clip-image { background: linear-gradient(135deg, #312e81 0%, #4c1d95 100%); }
+    .tl-clip-text { background: linear-gradient(135deg, #7c2d12 0%, #b45309 100%); }
+    .tl-clip-sticker { background: linear-gradient(135deg, #831843 0%, #be185d 100%); }
+    .tl-clip-audio { background: linear-gradient(135deg, #14532d 0%, #15803d 100%); }
+
+    /* Larger touch-friendly trim handles on tablet/phone */
+    .trim-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 14px;
+      cursor: ew-resize;
+      z-index: 6;
+      background: rgba(255, 255, 255, 0.22);
+      opacity: 0;
+      touch-action: none;
+      transition: opacity 0.12s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    @media (hover: none), (max-width: 1023px) {
+      .trim-handle { width: 16px; }
+      .tl-clip.selected .trim-handle { opacity: 1; }
+    }
+    .tl-clip:hover .trim-handle,
+    .tl-clip.selected .trim-handle { opacity: 1; }
+    .trim-handle::after {
+      content: "";
+      width: 2.5px;
+      height: 16px;
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 2px;
+    }
+    .trim-left { left: 0; border-radius: 6px 0 0 6px; }
+    .trim-right { right: 0; border-radius: 0 6px 6px 0; }
+
+    .playhead-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ffffff;
+      z-index: 40;
+      pointer-events: none;
+      box-shadow: 0 0 8px rgba(0, 212, 255, 0.8);
+    }
+    .playhead-head {
+      position: absolute;
+      top: 0;
+      left: -10px;
+      width: 22px;
+      height: 20px;
+      background: #ffffff;
+      clip-path: polygon(10% 0, 90% 0, 90% 52%, 50% 100%, 10% 52%);
+      pointer-events: auto;
+      cursor: ew-resize;
+      touch-action: none;
+    }
+
+    .canvas-wrap {
+      background-image:
+        linear-gradient(45deg, #16161b 25%, transparent 25%),
+        linear-gradient(-45deg, #16161b 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #16161b 75%),
+        linear-gradient(-45deg, transparent 75%, #16161b 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    #previewCanvas {
+      touch-action: none;
+    }
+
+    /* Slide-up Sheet for Mobile / iPad Drawer */
+    .mobile-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-height: 62dvh;
+      max-height: 62vh;
+      background: #18181f;
+      border-top: 1px solid #323240;
+      border-radius: 20px 20px 0 0;
+      box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.65);
+      z-index: 80;
+      transform: translateY(105%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      padding-bottom: max(0.75rem, var(--safe-bottom));
+    }
+    .mobile-sheet.open { transform: translateY(0); }
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.48);
+      z-index: 75;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .timeline-scroll {
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+    }
+    #timelineRuler {
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="flex flex-col w-screen overflow-hidden">
+
+  <!-- Hidden File Inputs -->
+  <input id="mediaFileInput" type="file" accept="video/*,image/*,audio/*" multiple class="hidden" />
+  <input id="projectFileInput" type="file" accept=".json" class="hidden" />
+
+  <!-- Top Header -->
+  <header class="shrink-0 panel border-b z-50 safe-header">
+    <div class="h-[48px] sm:h-[52px] flex items-center justify-between gap-2">
+      <!-- Brand + Editable Title -->
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow" style="background: linear-gradient(135deg, #00d4ff, #8b5cf6);">
+          <i data-lucide="scissors" class="w-4 h-4 text-black"></i>
+        </div>
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="font-bold text-sm tracking-wide text-white hidden sm:inline">CutStudio</span>
+          <span class="text-zinc-600 hidden md:inline">/</span>
+          <input id="projectTitle" type="text" value="未命名短影音專案"
+                 class="bg-transparent hover:bg-white/5 focus:bg-white/10 text-xs sm:text-sm text-zinc-200 px-1.5 py-1 rounded outline-none w-28 sm:w-44 truncate border border-transparent focus:border-cyan-500/50" />
+        </div>
+      </div>
+
+      <!-- Center Tools -->
+      <div class="flex items-center gap-0.5 sm:gap-1">
+        <button id="btnUndo" title="復原 (Ctrl+Z)" class="p-2 rounded-lg hover:bg-white/10 text-zinc-300 disabled:opacity-30 transition">
+          <i data-lucide="undo-2" class="w-4 h-4"></i>
+        </button>
+        <button id="btnRedo" title="重做 (Ctrl+Shift+Z)" class="p-2 rounded-lg hover:bg-white/10 text-zinc-300 disabled:opacity-30 transition">
+          <i data-lucide="redo-2" class="w-4 h-4"></i>
+        </button>
+        <select id="aspectSelect" title="畫面比例" class="ml-1 bg-[#1d1d24] border border-[#2f2f3c] text-[11px] sm:text-xs text-zinc-200 rounded-lg px-2 py-1.5 outline-none cursor-pointer hover:border-cyan-500/60">
+          <option value="16:9">16:9</option>
+          <option value="9:16">9:16</option>
+          <option value="1:1">1:1</option>
+        </select>
+        <button id="btnExportSRT" title="匯出 SRT 字幕" class="hidden lg:flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-zinc-300 hover:bg-white/10 transition">
+          <i data-lucide="subtitles" class="w-3.5 h-3.5"></i><span>字幕</span>
+        </button>
+        <button id="btnSaveJSON" title="儲存專案 JSON" class="hidden lg:flex items-center p-2 rounded-lg text-zinc-300 hover:bg-white/10 transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+        </button>
+        <button id="btnLoadJSON" title="匯入專案 JSON" class="hidden lg:flex items-center p-2 rounded-lg text-zinc-300 hover:bg-white/10 transition">
+          <i data-lucide="folder-open" class="w-4 h-4"></i>
+        </button>
+        <button id="btnShortcuts" title="快捷鍵與裝置說明" class="hidden sm:flex p-2 rounded-lg hover:bg-white/10 text-zinc-300 transition">
+          <i data-lucide="keyboard" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Right Export CTA -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnMoreMobile" class="lg:hidden p-2 rounded-lg hover:bg-white/10 text-zinc-300" title="更多選項">
+          <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+        </button>
+        <button id="btnOpenExport" class="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-bold text-black transition shadow-lg hover:brightness-110 active:scale-95"
+                style="background: linear-gradient(135deg, #00d4ff 0%, #38bdf8 100%);">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          <span>匯出</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- Desktop Left Rail + Drawer (Hidden on Phone/iPad Portrait) -->
+    <aside class="hidden lg:flex shrink-0 border-r panel overflow-hidden">
+      <nav class="w-[56px] shrink-0 border-r border-[#23232c] flex flex-col items-center py-2 gap-1 bg-[#111115]">
+        <button data-tab="media" class="nav-tab w-full py-2.5 flex flex-col items-center gap-1 text-[10px] text-zinc-400 hover:text-white transition nav-tab-active">
+          <i data-lucide="film" class="w-4 h-4"></i><span>素材</span>
+        </button>
+        <button data-tab="text" class="nav-tab w-full py-2.5 flex flex-col items-center gap-1 text-[10px] text-zinc-400 hover:text-white transition">
+          <i data-lucide="type" class="w-4 h-4"></i><span>文字</span>
+        </button>
+        <button data-tab="filters" class="nav-tab w-full py-2.5 flex flex-col items-center gap-1 text-[10px] text-zinc-400 hover:text-white transition">
+          <i data-lucide="sparkles" class="w-4 h-4"></i><span>濾鏡</span>
+        </button>
+        <button data-tab="stickers" class="nav-tab w-full py-2.5 flex flex-col items-center gap-1 text-[10px] text-zinc-400 hover:text-white transition">
+          <i data-lucide="smile" class="w-4 h-4"></i><span>貼圖</span>
+        </button>
+        <button data-tab="audio" class="nav-tab w-full py-2.5 flex flex-col items-center gap-1 text-[10px] text-zinc-400 hover:text-white transition">
+          <i data-lucide="music" class="w-4 h-4"></i><span>音訊</span>
+        </button>
+        <button data-tab="transitions" class="nav-tab w-full py-2.5 flex flex-col items-center gap-1 text-[10px] text-zinc-400 hover:text-white transition">
+          <i data-lucide="blend" class="w-4 h-4"></i><span>轉場</span>
+        </button>
+      </nav>
+      <div id="drawerContentDesktop" class="w-[245px] p-3 overflow-y-auto flex flex-col gap-3"></div>
+    </aside>
+
+    <!-- Center Preview Stage -->
+    <main class="flex-1 flex flex-col min-w-0 bg-[#0c0c0f]">
+      <div id="monitorContainer" class="flex-1 min-h-0 flex items-center justify-center p-2 sm:p-4 relative overflow-hidden">
+        <div id="canvasShell" class="canvas-wrap relative rounded-xl overflow-hidden shadow-2xl border border-[#2a2a35] flex items-center justify-center">
+          <canvas id="previewCanvas" class="block"></canvas>
+          <div id="canvasHint" class="hidden absolute top-2 left-2 px-2.5 py-1 rounded-full bg-black/70 text-[10px] text-cyan-300 pointer-events-none backdrop-blur">
+            可直接在畫面上拖曳位置
+          </div>
+        </div>
+      </div>
+
+      <!-- Transport Controls Bar -->
+      <div class="h-[48px] shrink-0 panel border-t border-b flex items-center justify-between px-3 sm:px-5 gap-2">
+        <div class="flex items-center gap-1.5 font-mono text-[11px] sm:text-xs min-w-[96px]">
+          <span id="timeCurrent" class="text-cyan-400 font-semibold">00:00.00</span>
+          <span class="text-zinc-600">/</span>
+          <span id="timeTotal" class="text-zinc-400">00:00.00</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button id="btnJumpStart" title="跳至開頭" class="p-2 rounded-full hover:bg-white/10 text-zinc-300 transition">
+            <i data-lucide="skip-back" class="w-4 h-4"></i>
+          </button>
+          <button id="btnPlayPause" title="播放 / 暫停 (Space)" class="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 active:scale-95 transition shadow-md">
+            <i id="playIcon" data-lucide="play" class="w-4 h-4 ml-0.5 fill-black"></i>
+          </button>
+          <button id="btnJumpEnd" title="跳至結尾" class="p-2 rounded-full hover:bg-white/10 text-zinc-300 transition">
+            <i data-lucide="skip-forward" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 justify-end min-w-[96px]">
+          <button id="btnLoop" title="循環播放" class="p-2 rounded-full hover:bg-white/10 text-zinc-400 transition">
+            <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="btnMute" title="靜音 / 取消靜音" class="p-2 rounded-full hover:bg-white/10 text-zinc-300 transition">
+            <i id="muteIcon" data-lucide="volume-2" class="w-4 h-4"></i>
+          </button>
+          <select id="playbackRate" title="預覽倍速" class="hidden sm:block bg-[#1d1d24] border border-[#2f2f3c] text-[11px] text-zinc-200 rounded px-1.5 py-1 outline-none cursor-pointer">
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2.0x</option>
+          </select>
+        </div>
+      </div>
+    </main>
+
+    <!-- Desktop Right Inspector Panel -->
+    <aside id="inspectorPanelDesktop" class="hidden lg:flex w-[275px] shrink-0 panel border-l flex-col overflow-hidden">
+      <div class="h-10 px-3 border-b border-[#23232c] flex items-center justify-between shrink-0">
+        <span id="inspectorTitleDesktop" class="text-xs font-semibold text-zinc-200 truncate">專案設定</span>
+      </div>
+      <div id="inspectorBodyDesktop" class="flex-1 overflow-y-auto p-3 flex flex-col gap-3.5 text-xs"></div>
+    </aside>
+  </div>
+
+  <!-- Multi-Track Timeline -->
+  <section class="h-[225px] sm:h-[250px] lg:h-[268px] shrink-0 panel border-t flex flex-col overflow-hidden">
+    <!-- Timeline Toolbar -->
+    <div class="h-[40px] shrink-0 border-b border-[#23232c] px-2.5 sm:px-3 flex items-center justify-between gap-2 bg-[#131318]">
+      <div class="flex items-center gap-0.5 sm:gap-1">
+        <button id="btnSplit" title="分割片段 (S)" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-white/10 active:bg-white/15 text-zinc-100 text-xs transition">
+          <i data-lucide="scissors" class="w-3.5 h-3.5 text-cyan-400"></i>
+          <span>分割</span>
+        </button>
+        <button id="btnDuplicate" title="複製片段" class="flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-white/10 text-zinc-300 text-xs transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">複製</span>
+        </button>
+        <button id="btnDelete" title="刪除片段 (Delete)" class="flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-red-500/20 text-zinc-300 hover:text-red-400 text-xs transition">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">刪除</span>
+        </button>
+        <button id="btnSnap" title="開啟/關閉磁吸對齊" class="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-cyan-500/15 text-cyan-300 text-xs transition">
+          <i data-lucide="magnet" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">對齊</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="btnZoomOut" class="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400"><i data-lucide="minus" class="w-3.5 h-3.5"></i></button>
+        <input id="zoomSlider" type="range" min="25" max="200" value="75" class="w-16 sm:w-28" />
+        <button id="btnZoomIn" class="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+        <button id="btnZoomFit" title="最適合寬度" class="text-[11px] px-2 py-1 rounded-lg hover:bg-white/10 text-zinc-300">全部</button>
+      </div>
+    </div>
+
+    <!-- Tracks Area -->
+    <div class="flex-1 flex min-h-0 overflow-hidden">
+      <!-- Track Headers -->
+      <div class="w-[54px] sm:w-[80px] shrink-0 border-r border-[#23232c] bg-[#131318] flex flex-col">
+        <div class="h-[26px] border-b border-[#23232c] shrink-0"></div>
+        <div class="flex-1 border-b border-[#23232c] flex items-center justify-center sm:justify-start sm:gap-1.5 sm:px-2 text-[11px] text-amber-300">
+          <i data-lucide="type" class="w-3.5 h-3.5 shrink-0"></i><span class="hidden sm:inline truncate">文字</span>
+        </div>
+        <div class="flex-1 border-b border-[#23232c] flex items-center justify-center sm:justify-start sm:gap-1.5 sm:px-2 text-[11px] text-pink-300">
+          <i data-lucide="smile" class="w-3.5 h-3.5 shrink-0"></i><span class="hidden sm:inline truncate">貼圖</span>
+        </div>
+        <div class="flex-[1.35] border-b border-[#23232c] flex items-center justify-center sm:justify-start sm:gap-1.5 sm:px-2 text-[11px] text-cyan-300">
+          <i data-lucide="film" class="w-3.5 h-3.5 shrink-0"></i><span class="hidden sm:inline truncate">畫面</span>
+        </div>
+        <div class="flex-1 flex items-center justify-center sm:justify-start sm:gap-1.5 sm:px-2 text-[11px] text-emerald-300">
+          <i data-lucide="music" class="w-3.5 h-3.5 shrink-0"></i><span class="hidden sm:inline truncate">音訊</span>
+        </div>
+      </div>
+
+      <!-- Scrollable Lanes -->
+      <div id="timelineScroll" class="timeline-scroll flex-1 overflow-x-auto overflow-y-hidden relative bg-[#0e0e12]">
+        <div id="timelineInner" class="relative h-full min-w-full flex flex-col">
+          <div id="timelineRuler" class="h-[26px] shrink-0 border-b border-[#23232c] relative bg-[#15151b] cursor-pointer">
+            <canvas id="rulerCanvas" class="block h-full"></canvas>
+          </div>
+          <div id="lane-text" data-track="text" class="flex-1 border-b border-[#1f1f28] relative"></div>
+          <div id="lane-sticker" data-track="sticker" class="flex-1 border-b border-[#1f1f28] relative"></div>
+          <div id="lane-video" data-track="video" class="flex-[1.35] border-b border-[#1f1f28] relative bg-[#101016]"></div>
+          <div id="lane-audio" data-track="audio" class="flex-1 relative"></div>
+
+          <div id="playhead" class="playhead-line" style="left: 0px;">
+            <div id="playheadHandle" class="playhead-head"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Mobile & iPad Bottom Navigation Bar (CapCut Mobile UX!) -->
+  <nav class="lg:hidden shrink-0 panel border-t safe-bottom-nav bg-[#111115] z-50">
+    <div class="grid grid-cols-7 h-[52px]">
+      <button data-mobile-tab="media" class="m-nav-tab flex flex-col items-center justify-center gap-0.5 text-[10px] text-zinc-400 active:scale-95 transition">
+        <i data-lucide="film" class="w-4 h-4"></i><span>素材</span>
+      </button>
+      <button data-mobile-tab="text" class="m-nav-tab flex flex-col items-center justify-center gap-0.5 text-[10px] text-zinc-400 active:scale-95 transition">
+        <i data-lucide="type" class="w-4 h-4"></i><span>文字</span>
+      </button>
+      <button data-mobile-tab="filters" class="m-nav-tab flex flex-col items-center justify-center gap-0.5 text-[10px] text-zinc-400 active:scale-95 transition">
+        <i data-lucide="sparkles" class="w-4 h-4"></i><span>濾鏡</span>
+      </button>
+      <button data-mobile-tab="stickers" class="m-nav-tab flex flex-col items-center justify-center gap-0.5 text-[10px] text-zinc-400 active:scale-95 transition">
+        <i data-lucide="smile" class="w-4 h-4"></i><span>貼圖</span>
+      </button>
+      <button data-mobile-tab="audio" class="m-nav-tab flex flex-col items-center justify-center gap-0.5 text-[10px] text-zinc-400 active:scale-95 transition">
+        <i data-lucide="music" class="w-4 h-4"></i><span>音訊</span>
+      </button>
+      <button data-mobile-tab="transitions" class="m-nav-tab flex flex-col items-center justify-center gap-0.5 text-[10px] text-zinc-400 active:scale-95 transition">
+        <i data-lucide="blend" class="w-4 h-4"></i><span>轉場</span>
+      </button>
+      <button data-mobile-tab="inspector" class="m-nav-tab flex flex-col items-center justify-center gap-0.5 text-[10px] text-cyan-300 active:scale-95 transition">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i><span>屬性</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Mobile / iPad Slide-Up Sheet -->
+  <div id="sheetBackdrop" class="sheet-backdrop lg:hidden"></div>
+  <div id="mobileSheet" class="mobile-sheet lg:hidden">
+    <div class="w-10 h-1 rounded-full bg-zinc-600 mx-auto mt-2.5 mb-1"></div>
+    <div class="h-10 px-4 border-b border-[#2a2a36] flex items-center justify-between shrink-0">
+      <span id="mobileSheetTitle" class="text-sm font-semibold text-white">素材庫</span>
+      <button id="btnCloseSheet" class="p-1.5 rounded-full bg-white/5 hover:bg-white/15 text-zinc-300">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div id="mobileSheetBody" class="flex-1 overflow-y-auto p-4 flex flex-col gap-3 text-xs"></div>
+  </div>
+
+  <!-- Mobile More Actions Sheet -->
+  <div id="moreModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-[95] flex items-end sm:items-center justify-center p-4">
+    <div class="bg-[#18181f] border border-[#2f2f3c] rounded-2xl w-full max-w-xs p-4 space-y-2 shadow-2xl">
+      <div class="flex items-center justify-between pb-1 border-b border-white/10">
+        <span class="text-sm font-semibold text-white">專案工具</span>
+        <button id="btnCloseMore" class="p-1 rounded hover:bg-white/10 text-zinc-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <button id="mBtnExportSRT" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-zinc-100">
+        <i data-lucide="subtitles" class="w-4 h-4 text-amber-400"></i> 匯出 SRT 字幕檔
+      </button>
+      <button id="mBtnSaveJSON" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-zinc-100">
+        <i data-lucide="download" class="w-4 h-4 text-cyan-400"></i> 儲存專案檔 (.json)
+      </button>
+      <button id="mBtnLoadJSON" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-zinc-100">
+        <i data-lucide="folder-open" class="w-4 h-4 text-emerald-400"></i> 匯入專案檔 (.json)
+      </button>
+      <button id="mBtnShortcuts" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-zinc-100">
+        <i data-lucide="smartphone" class="w-4 h-4 text-violet-400"></i> 跨裝置操作與快捷鍵
+      </button>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div id="exportModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+    <div class="bg-[#18181f] border border-[#2f2f3c] rounded-2xl w-full max-w-md p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="film" class="w-4 h-4 text-cyan-400"></i> 匯出影片
+        </h2>
+        <button id="btnCloseExport" class="p-1.5 rounded-full hover:bg-white/10 text-zinc-400">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="exportSettings" class="space-y-3 text-xs">
+        <div>
+          <label class="text-zinc-400 block mb-1">檔案名稱</label>
+          <input id="exportFilename" type="text" value="cutstudio_video" class="w-full bg-[#111115] border border-[#2f2f3c] rounded-lg px-3 py-2.5 text-white outline-none focus:border-cyan-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-zinc-400 block mb-1">解析度</label>
+            <select id="exportResolution" class="w-full bg-[#111115] border border-[#2f2f3c] rounded-lg px-3 py-2.5 text-white outline-none">
+              <option value="720">720p HD</option>
+              <option value="1080" selected>1080p Full HD</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-zinc-400 block mb-1">影格率</label>
+            <select id="exportFPS" class="w-full bg-[#111115] border border-[#2f2f3c] rounded-lg px-3 py-2.5 text-white outline-none">
+              <option value="30" selected>30 FPS</option>
+              <option value="60">60 FPS</option>
+            </select>
+          </div>
+        </div>
+        <p id="exportFormatHint" class="text-[11px] text-zinc-400 bg-white/5 rounded-lg p-3 leading-relaxed">
+          將於您的裝置端即時合成影片，不上傳任何個人素材。
+        </p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btnCancelExport" class="px-4 py-2 rounded-lg text-zinc-300 hover:bg-white/10 transition">取消</button>
+          <button id="btnStartExport" class="px-5 py-2 rounded-lg font-semibold text-black transition hover:brightness-110"
+                  style="background: linear-gradient(135deg, #00d4ff 0%, #38bdf8 100%);">開始匯出</button>
+        </div>
+      </div>
+
+      <div id="exportProgress" class="hidden space-y-3 py-3 text-center">
+        <div class="text-sm font-medium text-white" id="exportStatusText">正在合成影片中...</div>
+        <div class="w-full h-2 bg-[#111115] rounded-full overflow-hidden">
+          <div id="exportBar" class="h-full bg-gradient-to-r from-cyan-400 to-violet-500 transition-all duration-150" style="width: 0%"></div>
+        </div>
+        <div id="exportPercent" class="text-xs font-mono text-cyan-400">0%</div>
+        <div id="exportDownloadWrap" class="hidden pt-2">
+          <a id="exportDownloadLink" download="cutstudio_video.webm"
+             class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-black bg-emerald-400 hover:bg-emerald-300 transition text-xs">
+            <i data-lucide="download" class="w-4 h-4"></i> 下載影片檔
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shortcuts & Cross-Platform Tips Modal -->
+  <div id="shortcutsModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+    <div class="bg-[#18181f] border border-[#2f2f3c] rounded-2xl w-full max-w-sm p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold text-white">跨裝置操作與快捷鍵</h2>
+        <button id="btnCloseShortcuts" class="p-1.5 rounded-full hover:bg-white/10 text-zinc-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-2 text-xs text-zinc-300 mb-3">
+        <div class="flex justify-between py-1 border-b border-white/5"><span>播放 / 暫停</span><kbd class="px-2 py-0.5 rounded bg-white/10 font-mono">Space</kbd></div>
+        <div class="flex justify-between py-1 border-b border-white/5"><span>分割選取片段</span><kbd class="px-2 py-0.5 rounded bg-white/10 font-mono">S</kbd></div>
+        <div class="flex justify-between py-1 border-b border-white/5"><span>刪除選取片段</span><kbd class="px-2 py-0.5 rounded bg-white/10 font-mono">Delete</kbd></div>
+        <div class="flex justify-between py-1 border-b border-white/5"><span>復原 / 重做</span><kbd class="px-2 py-0.5 rounded bg-white/10 font-mono">Ctrl+Z / ⇧Z</kbd></div>
+        <div class="flex justify-between py-1 border-b border-white/5"><span>微調時間指標</span><kbd class="px-2 py-0.5 rounded bg-white/10 font-mono">← / →</kbd></div>
+      </div>
+      <div class="bg-cyan-500/10 border border-cyan-500/25 rounded-xl p-3 text-[11px] text-cyan-100 leading-relaxed space-y-1">
+        <div><strong>iPhone / iPad：</strong>可直接用手指或 Apple Pencil 拖曳時間軸、拉動片段左右邊緣修剪、並在預覽畫面上拖曳文字與貼圖。</div>
+        <div><strong>加入主畫面：</strong>在 Safari 點選「分享 → 加入主畫面」，就能像原生 App 一樣全螢幕使用。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 bg-[#23232e] border border-cyan-500/40 text-white text-xs px-4 py-2 rounded-full shadow-xl z-[120] whitespace-nowrap"></div>
+
+  <script>
+    // =========================================================
+    // STATE & DATA DEFINITIONS
+    // =========================================================
+    const FILTERS = [
+      { id: "none", name: "原片", css: "none", preview: "linear-gradient(135deg,#334155,#64748b)" },
+      { id: "cinema", name: "電影感", css: "contrast(1.18) saturate(0.88) sepia(0.14)", preview: "linear-gradient(135deg,#0f172a,#b45309)" },
+      { id: "vintage", name: "復古底片", css: "sepia(0.45) contrast(1.08) brightness(0.95)", preview: "linear-gradient(135deg,#78350f,#d97706)" },
+      { id: "bw", name: "黑白經典", css: "grayscale(1) contrast(1.2)", preview: "linear-gradient(135deg,#18181b,#a1a1aa)" },
+      { id: "fresh", name: "日系清新", css: "brightness(1.08) saturate(1.12) hue-rotate(-8deg)", preview: "linear-gradient(135deg,#38bdf8,#a7f3d0)" },
+      { id: "cyber", name: "冷調賽博", css: "contrast(1.25) saturate(1.35) hue-rotate(15deg)", preview: "linear-gradient(135deg,#ec4899,#06b6d4)" },
+      { id: "sunset", name: "暖陽金", css: "sepia(0.28) saturate(1.3) brightness(1.05)", preview: "linear-gradient(135deg,#f97316,#facc15)" }
+    ];
+
+    const TRANSITIONS = [
+      { id: "none", name: "無轉場", desc: "直接切換畫面" },
+      { id: "fade", name: "淡入淡出", desc: "柔和透明度過渡" },
+      { id: "black", name: "黑場過渡", desc: "淡入自純黑背景" },
+      { id: "slideLeft", name: "左滑推入", desc: "從右側平滑滑入" },
+      { id: "zoomIn", name: "縮放登場", desc: "微幅放大彈入畫面" }
+    ];
+
+    const DEMO_SCENES = [
+      { id: "demo_sunset", name: "日落城市", duration: 4.0, theme: "sunset", desc: "暖陽暮色動態漸層" },
+      { id: "demo_starry", name: "星空海浪", duration: 4.5, theme: "starry", desc: "流動極光與星芒" },
+      { id: "demo_cyber", name: "幾何光影", duration: 3.5, theme: "cyber", desc: "賽博網格與粒子" },
+      { id: "demo_pastel", name: "粉彩夢境", duration: 4.0, theme: "pastel", desc: "柔霧雲彩律動" }
+    ];
+
+    const TEXT_PRESETS = [
+      { name: "吸睛大標題", text: "精彩旅程開始了", fontSize: 58, color: "#ffffff", bgEnabled: false, bgColor: "#000000", bold: true, stroke: true, animation: "slideUp", y: 0.48 },
+      { name: "底部字幕條", text: "這是一段自動對齊的影片字幕", fontSize: 32, color: "#ffffff", bgEnabled: true, bgColor: "#000000", bold: false, stroke: false, animation: "fade", y: 0.84 },
+      { name: "霓虹重點", text: "HIGHLIGHT", fontSize: 46, color: "#00e5ff", bgEnabled: false, bgColor: "#111111", bold: true, stroke: true, animation: "pop", y: 0.25 },
+      { name: "角標標籤", text: "EP.01 城市散步", fontSize: 24, color: "#111111", bgEnabled: true, bgColor: "#facc15", bold: true, stroke: false, animation: "fade", y: 0.14 }
+    ];
+
+    const STICKERS = ["🔥", "✨", "❤️", "🎬", "⭐", "🎉", "👍", "💡", "🎵", "🚀", "🌈", "📸", "💥", "🎯", "👑", "💎"];
+
+    const AUDIO_PRESETS = [
+      { id: "bgm_chill", name: "溫暖氛圍 Lofi", duration: 12, bpm: 84, mode: "chill" },
+      { id: "bgm_upbeat", name: "輕快電子節拍", duration: 10, bpm: 120, mode: "upbeat" },
+      { id: "sfx_chime", name: "提示叮咚音效", duration: 1.5, mode: "chime" },
+      { id: "sfx_whoosh", name: "轉場嗖聲", duration: 1.0, mode: "whoosh" }
+    ];
+
+    const TAB_LABELS = {
+      media: "素材庫",
+      text: "文字與字幕",
+      filters: "濾鏡效果",
+      stickers: "貼圖裝飾",
+      audio: "音訊與音效",
+      transitions: "轉場動畫",
+      inspector: "屬性調整"
+    };
+
+    let state = {
+      title: "未命名短影音專案",
+      aspect: "16:9",
+      bgColor: "#000000",
+      zoom: 70,
+      snap: true,
+      loop: false,
+      muted: false,
+      playbackRate: 1.0,
+      playhead: 0,
+      isPlaying: false,
+      selectedId: null,
+      activeTab: "media",
+      mobileSheetMode: null, // null | 'media' | ... | 'inspector'
+      mediaLibrary: [],
+      clips: []
+    };
+
+    const mediaElements = {};
+    let historyStack = [];
+    let historyIndex = -1;
+    let rafId = null;
+    let lastFrameTime = 0;
+    let audioCtx = null;
+    let activeSynthNodes = [];
+    let isExporting = false;
+    let toastTimer = null;
+
+    const uid = (p = "c") => p + "_" + Math.random().toString(36).slice(2, 9);
+
+    function detectBestExportMime() {
+      if (typeof MediaRecorder === "undefined") return null;
+      const candidates = [
+        { mime: "video/mp4;codecs=avc1", ext: "mp4", label: "MP4 (原生相容 iPhone/iPad/Windows)" },
+        { mime: "video/mp4", ext: "mp4", label: "MP4 (原生相容 iPhone/iPad/Windows)" },
+        { mime: "video/webm;codecs=vp9", ext: "webm", label: "WebM VP9 (高畫質)" },
+        { mime: "video/webm;codecs=vp8", ext: "webm", label: "WebM VP8" },
+        { mime: "video/webm", ext: "webm", label: "WebM" }
+      ];
+      for (const c of candidates) {
+        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c.mime)) return c;
+      }
+      return { mime: "", ext: "webm", label: "瀏覽器預設格式" };
+    }
+
+    function initDefaultProject() {
+      state.mediaLibrary = DEMO_SCENES.map(s => ({
+        id: s.id,
+        name: s.name,
+        type: "video",
+        isDemo: true,
+        theme: s.theme,
+        duration: s.duration,
+        desc: s.desc
+      }));
+
+      state.clips = [
+        {
+          id: uid("v"), track: "video", type: "video", mediaId: "demo_sunset", name: "日落城市",
+          start: 0, duration: 4.0, sourceOffset: 0,
+          scale: 1, x: 0, y: 0, rotation: 0, opacity: 1, flipX: false, volume: 1, speed: 1,
+          filter: "none", brightness: 100, contrast: 100, saturate: 100, transition: "fade"
+        },
+        {
+          id: uid("v"), track: "video", type: "video", mediaId: "demo_starry", name: "星空海浪",
+          start: 4.0, duration: 4.5, sourceOffset: 0,
+          scale: 1, x: 0, y: 0, rotation: 0, opacity: 1, flipX: false, volume: 1, speed: 1,
+          filter: "none", brightness: 100, contrast: 105, saturate: 110, transition: "slideLeft"
+        },
+        {
+          id: uid("v"), track: "video", type: "video", mediaId: "demo_cyber", name: "幾何光影",
+          start: 8.5, duration: 3.5, sourceOffset: 0,
+          scale: 1, x: 0, y: 0, rotation: 0, opacity: 1, flipX: false, volume: 1, speed: 1,
+          filter: "cyber", brightness: 100, contrast: 110, saturate: 115, transition: "zoomIn"
+        },
+        {
+          id: uid("t"), track: "text", type: "text", name: "主標題",
+          text: "CutStudio 影片剪輯", start: 0.4, duration: 3.2,
+          x: 0.5, y: 0.48, fontSize: 56, color: "#ffffff", bgEnabled: false, bgColor: "#000000",
+          bold: true, stroke: true, animation: "slideUp", opacity: 1
+        },
+        {
+          id: uid("t"), track: "text", type: "text", name: "字幕條",
+          text: "Win11 / iPad / iPhone 都能順暢剪輯", start: 4.2, duration: 4.0,
+          x: 0.5, y: 0.82, fontSize: 28, color: "#ffffff", bgEnabled: true, bgColor: "#000000",
+          bold: false, stroke: false, animation: "fade", opacity: 1
+        },
+        {
+          id: uid("s"), track: "sticker", type: "sticker", name: "貼圖 ✨",
+          emoji: "✨", start: 0.8, duration: 3.0, x: 0.82, y: 0.25, size: 68, rotation: 0, opacity: 1
+        },
+        {
+          id: uid("a"), track: "audio", type: "audio", name: "溫暖氛圍 Lofi",
+          synthId: "bgm_chill", mode: "chill", bpm: 84, start: 0, duration: 12.0, sourceOffset: 0, volume: 0.45
+        }
+      ];
+      state.selectedId = state.clips[0].id;
+      pushHistory();
+    }
+
+    // =========================================================
+    // UNDO / REDO
+    // =========================================================
+    function snapshot() {
+      return JSON.stringify({
+        title: state.title,
+        aspect: state.aspect,
+        bgColor: state.bgColor,
+        clips: state.clips,
+        selectedId: state.selectedId
+      });
+    }
+
+    function pushHistory() {
+      const snap = snapshot();
+      if (historyIndex >= 0 && historyStack[historyIndex] === snap) return;
+      historyStack = historyStack.slice(0, historyIndex + 1);
+      historyStack.push(snap);
+      if (historyStack.length > 35) historyStack.shift();
+      historyIndex = historyStack.length - 1;
+      updateUndoRedoButtons();
+    }
+
+    function undo() {
+      if (historyIndex <= 0) return;
+      historyIndex--;
+      Object.assign(state, JSON.parse(historyStack[historyIndex]));
+      syncAllUI();
+      showToast("已復原上一步");
+    }
+
+    function redo() {
+      if (historyIndex >= historyStack.length - 1) return;
+      historyIndex++;
+      Object.assign(state, JSON.parse(historyStack[historyIndex]));
+      syncAllUI();
+      showToast("已重做操作");
+    }
+
+    function updateUndoRedoButtons() {
+      document.getElementById("btnUndo").disabled = historyIndex <= 0;
+      document.getElementById("btnRedo").disabled = historyIndex >= historyStack.length - 1;
+    }
+
+    // =========================================================
+    // HELPERS
+    // =========================================================
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 2200);
+    }
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      const ms = Math.floor((sec - Math.floor(sec)) * 100);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(ms).padStart(2, "0")}`;
+    }
+
+    function formatSRTTime(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      const ms = Math.floor((sec - Math.floor(sec)) * 1000);
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
+    }
+
+    function getTotalDuration() {
+      let max = 0;
+      for (const c of state.clips) max = Math.max(max, c.start + c.duration);
+      return Math.max(max, 4);
+    }
+
+    function getClipById(id) {
+      return state.clips.find(c => c.id === id) || null;
+    }
+
+    function getCanvasLogicalSize() {
+      if (state.aspect === "9:16") return { w: 720, h: 1280 };
+      if (state.aspect === "1:1") return { w: 1080, h: 1080 };
+      return { w: 1280, h: 720 };
+    }
+
+    function resizePreviewCanvas() {
+      const shell = document.getElementById("canvasShell");
+      const container = document.getElementById("monitorContainer");
+      const canvas = document.getElementById("previewCanvas");
+      const { w, h } = getCanvasLogicalSize();
+      canvas.width = w;
+      canvas.height = h;
+
+      const maxW = Math.max(140, container.clientWidth - 20);
+      const maxH = Math.max(120, container.clientHeight - 20);
+      const ratio = w / h;
+      let dispW = maxW;
+      let dispH = dispW / ratio;
+      if (dispH > maxH) {
+        dispH = maxH;
+        dispW = dispH * ratio;
+      }
+      canvas.style.width = `${Math.floor(dispW)}px`;
+      canvas.style.height = `${Math.floor(dispH)}px`;
+      shell.style.width = `${Math.floor(dispW)}px`;
+      shell.style.height = `${Math.floor(dispH)}px`;
+      renderFrame();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s]));
+    }
+
+    // =========================================================
+    // PROCEDURAL DEMO SCENES
+    // =========================================================
+    function drawDemoScene(ctx, theme, t, w, h) {
+      ctx.save();
+      if (theme === "sunset") {
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, "#1e1b4b");
+        grad.addColorStop(0.45, "#be185d");
+        grad.addColorStop(0.75, "#f97316");
+        grad.addColorStop(1, "#fde047");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        const sunY = h * (0.48 + Math.sin(t * 0.5) * 0.04);
+        const sunGrad = ctx.createRadialGradient(w * 0.5, sunY, 10, w * 0.5, sunY, Math.min(w, h) * 0.25);
+        sunGrad.addColorStop(0, "#fffbeb");
+        sunGrad.addColorStop(0.4, "#fde047");
+        sunGrad.addColorStop(1, "rgba(251,146,60,0)");
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath();
+        ctx.arc(w * 0.5, sunY, Math.min(w, h) * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#09090f";
+        const count = 22;
+        const bw = w / count;
+        for (let i = 0; i < count; i++) {
+          const seed = Math.sin(i * 12.9898) * 43758.5453;
+          const frac = seed - Math.floor(seed);
+          const bh = h * (0.14 + frac * 0.22);
+          ctx.fillRect(i * bw - 1, h - bh, bw + 2, bh);
+          ctx.fillStyle = "rgba(253,224,71,0.45)";
+          for (let wy = h - bh + 12; wy < h - 18; wy += 20) {
+            if ((Math.floor(i + wy + t * 2) % 3) === 0) ctx.fillRect(i * bw + bw * 0.25, wy, bw * 0.2, 6);
+          }
+          ctx.fillStyle = "#09090f";
+        }
+      } else if (theme === "starry") {
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, "#020617");
+        grad.addColorStop(0.6, "#0f172a");
+        grad.addColorStop(1, "#0d9488");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 65; i++) {
+          const sx = ((Math.sin(i * 78.233) * 43758.5453) % 1 + 1) % 1 * w;
+          const sy = ((Math.sin(i * 19.123) * 23421.631) % 1 + 1) % 1 * h * 0.72;
+          const alpha = 0.3 + 0.7 * Math.abs(Math.sin(t * 1.8 + i));
+          ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, (i % 3 === 0 ? 2.6 : 1.4), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        for (let wave = 0; wave < 3; wave++) {
+          ctx.beginPath();
+          ctx.moveTo(0, h);
+          for (let x = 0; x <= w; x += 24) {
+            const y = h * (0.48 + wave * 0.08) + Math.sin(x * 0.008 + t * (1.1 + wave * 0.3) + wave) * 38;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(w, h);
+          ctx.closePath();
+          ctx.fillStyle = wave === 0 ? "rgba(45,212,191,0.18)" : wave === 1 ? "rgba(56,189,248,0.18)" : "rgba(139,92,246,0.22)";
+          ctx.fill();
+        }
+      } else if (theme === "cyber") {
+        ctx.fillStyle = "#090418";
+        ctx.fillRect(0, 0, w, h);
+        const horizon = h * 0.56;
+        const grad = ctx.createLinearGradient(0, horizon, 0, h);
+        grad.addColorStop(0, "rgba(236,72,153,0.45)");
+        grad.addColorStop(1, "rgba(6,182,212,0.08)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, horizon, w, h - horizon);
+
+        ctx.strokeStyle = "rgba(0,229,255,0.45)";
+        ctx.lineWidth = 2;
+        for (let i = -8; i <= 8; i++) {
+          ctx.beginPath();
+          ctx.moveTo(w * 0.5 + i * 24, horizon);
+          ctx.lineTo(w * 0.5 + i * 190, h);
+          ctx.stroke();
+        }
+        const offset = (t * 60) % 45;
+        for (let y = horizon + offset; y < h; y += 45) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = "rgba(236,72,153,0.85)";
+        ctx.lineWidth = 5;
+        const rad = Math.min(w, h) * (0.18 + Math.sin(t * 2) * 0.02);
+        ctx.beginPath();
+        ctx.arc(w * 0.5, horizon - 20, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, "#fbcfe8");
+        grad.addColorStop(0.5, "#ddd6fe");
+        grad.addColorStop(1, "#bae6fd");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 6; i++) {
+          const cx = w * (0.15 + 0.14 * i + Math.sin(t * 0.6 + i) * 0.06);
+          const cy = h * (0.3 + (i % 2) * 0.32 + Math.cos(t * 0.7 + i) * 0.08);
+          const r = Math.min(w, h) * (0.14 + (i % 3) * 0.05);
+          ctx.fillStyle = `rgba(255,255,255,${0.28 + (i % 2) * 0.14})`;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // =========================================================
+    // CANVAS COMPOSITOR
+    // =========================================================
+    function buildFilterCSS(clip) {
+      const preset = FILTERS.find(f => f.id === (clip.filter || "none"));
+      const base = preset && preset.css !== "none" ? preset.css : "";
+      const b = clip.brightness ?? 100;
+      const c = clip.contrast ?? 100;
+      const s = clip.saturate ?? 100;
+      return `${base} brightness(${b}%) contrast(${c}%) saturate(${s}%)`.trim();
+    }
+
+    function renderFrame() {
+      const canvas = document.getElementById("previewCanvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      const t = state.playhead;
+
+      ctx.save();
+      ctx.fillStyle = state.bgColor || "#000000";
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+
+      const videoClips = state.clips
+        .filter(c => c.track === "video" && t >= c.start && t < c.start + c.duration)
+        .sort((a, b) => a.start - b.start);
+
+      for (const clip of videoClips) {
+        const localT = (t - clip.start) * (clip.speed || 1) + (clip.sourceOffset || 0);
+        const rawLocalT = t - clip.start;
+        const transDur = Math.min(0.65, clip.duration * 0.35);
+
+        let transAlpha = 1, transOffsetX = 0, transScale = 1;
+        if (clip.transition === "fade" && rawLocalT < transDur) {
+          transAlpha = rawLocalT / transDur;
+        } else if (clip.transition === "black" && rawLocalT < transDur) {
+          transAlpha = Math.pow(rawLocalT / transDur, 1.8);
+        } else if (clip.transition === "slideLeft" && rawLocalT < transDur) {
+          const p = 1 - Math.pow(1 - rawLocalT / transDur, 3);
+          transOffsetX = (1 - p) * w;
+        } else if (clip.transition === "zoomIn" && rawLocalT < transDur) {
+          const p = 1 - Math.pow(1 - rawLocalT / transDur, 3);
+          transScale = 1.18 - 0.18 * p;
+          transAlpha = p;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, (clip.opacity ?? 1) * transAlpha));
+        ctx.filter = buildFilterCSS(clip);
+        ctx.translate(w / 2 + (clip.x || 0) + transOffsetX, h / 2 + (clip.y || 0));
+        ctx.rotate(((clip.rotation || 0) * Math.PI) / 180);
+        ctx.scale((clip.flipX ? -1 : 1) * (clip.scale || 1) * transScale, (clip.scale || 1) * transScale);
+        ctx.translate(-w / 2, -h / 2);
+
+        const media = state.mediaLibrary.find(m => m.id === clip.mediaId);
+        if (media && media.isDemo) {
+          drawDemoScene(ctx, media.theme, localT, w, h);
+        } else if (media && mediaElements[media.id]) {
+          const el = mediaElements[media.id];
+          if (media.type === "video") {
+            const targetTime = Math.min(Math.max(0, localT), Math.max(0, (el.duration || 1) - 0.05));
+            if (Math.abs(el.currentTime - targetTime) > (state.isPlaying ? 0.25 : 0.03)) {
+              try { el.currentTime = targetTime; } catch (e) {}
+            }
+            if (el.readyState >= 2) drawCover(ctx, el, el.videoWidth || w, el.videoHeight || h, w, h);
+          } else if (media.type === "image") {
+            drawCover(ctx, el, el.naturalWidth || w, el.naturalHeight || h, w, h);
+          }
+        } else {
+          drawDemoScene(ctx, "sunset", localT, w, h);
+        }
+        ctx.restore();
+      }
+
+      const stickerClips = state.clips.filter(c => c.track === "sticker" && t >= c.start && t < c.start + c.duration);
+      for (const clip of stickerClips) {
+        const px = (clip.x ?? 0.5) * w;
+        const py = (clip.y ?? 0.5) * h;
+        const sz = (clip.size || 64) * (Math.min(w, h) / 720) * 1.1;
+        ctx.save();
+        ctx.globalAlpha = clip.opacity ?? 1;
+        ctx.translate(px, py);
+        ctx.rotate(((clip.rotation || 0) * Math.PI) / 180);
+        ctx.font = `${sz}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(clip.emoji || "✨", 0, 0);
+        if (clip.id === state.selectedId && !isExporting) {
+          ctx.strokeStyle = "#00d4ff";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(-sz * 0.65, -sz * 0.65, sz * 1.3, sz * 1.3);
+        }
+        ctx.restore();
+      }
+
+      const textClips = state.clips.filter(c => c.track === "text" && t >= c.start && t < c.start + c.duration);
+      for (const clip of textClips) {
+        const localT = t - clip.start;
+        let alpha = clip.opacity ?? 1, offsetY = 0, scale = 1;
+        if (clip.animation === "fade" && localT < 0.4) alpha *= localT / 0.4;
+        else if (clip.animation === "slideUp" && localT < 0.45) {
+          const p = 1 - Math.pow(1 - localT / 0.45, 3);
+          offsetY = (1 - p) * 40; alpha *= p;
+        } else if (clip.animation === "pop" && localT < 0.35) {
+          const p = localT / 0.35;
+          scale = 0.5 + 0.5 * p + Math.sin(p * Math.PI) * 0.14;
+        }
+
+        const px = (clip.x ?? 0.5) * w;
+        const py = (clip.y ?? 0.5) * h + offsetY;
+        const fontSize = (clip.fontSize || 42) * (Math.min(w, h) / 720);
+        const lines = (clip.text || "").split("\n");
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        ctx.translate(px, py);
+        ctx.scale(scale, scale);
+        ctx.font = `${clip.bold ? "700" : "500"} ${fontSize}px -apple-system, "Noto Sans TC", "PingFang TC", "Inter", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        const lineH = fontSize * 1.28;
+        let maxLineW = 0;
+        for (const line of lines) maxLineW = Math.max(maxLineW, ctx.measureText(line).width);
+        const totalH = lines.length * lineH;
+        const padX = fontSize * 0.45;
+        const padY = fontSize * 0.25;
+
+        if (clip.bgEnabled) {
+          ctx.fillStyle = clip.bgColor || "#000000";
+          ctx.globalAlpha = Math.max(0, Math.min(1, alpha * 0.72));
+          roundRect(ctx, -maxLineW / 2 - padX, -totalH / 2 - padY, maxLineW + padX * 2, totalH + padY * 2, 10);
+          ctx.fill();
+          ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        }
+
+        lines.forEach((line, idx) => {
+          const ly = -totalH / 2 + lineH * (idx + 0.5);
+          if (clip.stroke) {
+            ctx.lineWidth = Math.max(3, fontSize * 0.12);
+            ctx.strokeStyle = "rgba(0,0,0,0.85)";
+            ctx.lineJoin = "round";
+            ctx.strokeText(line, 0, ly);
+          }
+          ctx.fillStyle = clip.color || "#ffffff";
+          ctx.fillText(line, 0, ly);
+        });
+
+        if (clip.id === state.selectedId && !isExporting) {
+          ctx.strokeStyle = "#00d4ff";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(-maxLineW / 2 - padX - 4, -totalH / 2 - padY - 4, maxLineW + padX * 2 + 8, totalH + padY * 2 + 8);
+        }
+        ctx.restore();
+      }
+
+      const sel = getClipById(state.selectedId);
+      const hint = document.getElementById("canvasHint");
+      if (sel && (sel.track === "text" || sel.track === "sticker") && t >= sel.start && t < sel.start + sel.duration) {
+        hint.classList.remove("hidden");
+      } else {
+        hint.classList.add("hidden");
+      }
+    }
+
+    function drawCover(ctx, el, sw, sh, dw, dh) {
+      const sRatio = sw / sh, dRatio = dw / dh;
+      let rw = dw, rh = dh, ox = 0, oy = 0;
+      if (sRatio > dRatio) { rw = dh * sRatio; ox = (dw - rw) / 2; }
+      else { rh = dw / sRatio; oy = (dh - rh) / 2; }
+      ctx.drawImage(el, ox, oy, rw, rh);
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    // =========================================================
+    // WEB AUDIO SYNTHESIZER
+    // =========================================================
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function stopSynthAudio() {
+      for (const n of activeSynthNodes) {
+        try { n.stop && n.stop(); } catch (e) {}
+        try { n.disconnect && n.disconnect(); } catch (e) {}
+      }
+      activeSynthNodes = [];
+    }
+
+    function startSynthAudioForPlayhead() {
+      stopSynthAudio();
+      if (state.muted) return;
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+
+      const audioClips = state.clips.filter(c => c.track === "audio" && state.playhead < c.start + c.duration);
+      for (const clip of audioClips) {
+        if (clip.mediaId && mediaElements[clip.mediaId]) continue;
+        const gain = ctx.createGain();
+        gain.gain.value = (clip.volume ?? 0.45) * 0.28;
+        gain.connect(ctx.destination);
+        activeSynthNodes.push(gain);
+
+        const delay = Math.max(0, clip.start - state.playhead);
+        const startOffset = Math.max(0, state.playhead - clip.start);
+        const rem = Math.max(0, clip.duration - startOffset);
+        const now = ctx.currentTime + delay;
+
+        if (clip.mode === "chime") {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(1320, now + 0.15);
+          g.gain.setValueAtTime(0.4, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + Math.min(1.2, rem));
+          osc.connect(g).connect(gain);
+          osc.start(now); osc.stop(now + Math.min(1.2, rem));
+          activeSynthNodes.push(osc, g);
+        } else if (clip.mode === "whoosh") {
+          const bufLen = Math.floor(ctx.sampleRate * Math.min(0.8, rem));
+          if (bufLen > 0) {
+            const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+            const noise = ctx.createBufferSource(); noise.buffer = buf;
+            const filter = ctx.createBiquadFilter(); filter.type = "bandpass";
+            filter.frequency.setValueAtTime(300, now);
+            filter.frequency.exponentialRampToValueAtTime(2200, now + 0.4);
+            noise.connect(filter).connect(gain);
+            noise.start(now);
+            activeSynthNodes.push(noise, filter);
+          }
+        } else {
+          const chords = clip.mode === "upbeat"
+            ? [[261.6, 329.6, 392.0], [293.7, 349.2, 440.0], [329.6, 392.0, 493.9], [261.6, 329.6, 392.0]]
+            : [[220.0, 261.6, 329.6], [174.6, 220.0, 261.6], [196.0, 246.9, 293.7], [164.8, 196.0, 246.9]];
+          const step = clip.mode === "upbeat" ? 0.5 : 1.0;
+          const totalSteps = Math.floor(rem / step);
+          for (let i = 0; i < totalSteps; i++) {
+            const tNote = now + i * step;
+            for (const freq of chords[i % chords.length]) {
+              const osc = ctx.createOscillator(), g = ctx.createGain();
+              osc.type = clip.mode === "upbeat" ? "triangle" : "sine";
+              osc.frequency.setValueAtTime(freq, tNote);
+              g.gain.setValueAtTime(0.001, tNote);
+              g.gain.linearRampToValueAtTime(0.18, tNote + 0.04);
+              g.gain.exponentialRampToValueAtTime(0.001, tNote + step * 0.92);
+              osc.connect(g).connect(gain);
+              osc.start(tNote); osc.stop(tNote + step);
+              activeSynthNodes.push(osc, g);
+            }
+          }
+        }
+      }
+    }
+
+    function syncMediaPlayback(play) {
+      for (const c of state.clips) {
+        if ((c.track === "video" || c.track === "audio") && c.mediaId && mediaElements[c.mediaId]) {
+          const el = mediaElements[c.mediaId];
+          const inRange = state.playhead >= c.start && state.playhead < c.start + c.duration;
+          if (play && inRange) {
+            el.muted = state.muted;
+            el.volume = Math.max(0, Math.min(1, c.volume ?? 1));
+            el.playbackRate = (c.speed || 1) * state.playbackRate;
+            const target = (state.playhead - c.start) * (c.speed || 1) + (c.sourceOffset || 0);
+            if (Math.abs(el.currentTime - target) > 0.25) {
+              try { el.currentTime = Math.max(0, target); } catch (e) {}
+            }
+            if (el.paused) el.play().catch(() => {});
+          } else {
+            if (!el.paused) el.pause();
+          }
+        }
+      }
+    }
+
+    // =========================================================
+    // PLAYBACK LOOP
+    // =========================================================
+    function togglePlay() {
+      if (state.isPlaying) pausePlayback();
+      else {
+        const total = getTotalDuration();
+        if (state.playhead >= total - 0.02) state.playhead = 0;
+        state.isPlaying = true;
+        lastFrameTime = performance.now();
+        updatePlayIcon();
+        startSynthAudioForPlayhead();
+        syncMediaPlayback(true);
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    function pausePlayback() {
+      state.isPlaying = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      stopSynthAudio();
+      syncMediaPlayback(false);
+      updatePlayIcon();
+    }
+
+    function tick(now) {
+      if (!state.isPlaying) return;
+      const dt = ((now - lastFrameTime) / 1000) * state.playbackRate;
+      lastFrameTime = now;
+      state.playhead += dt;
+      const total = getTotalDuration();
+      if (state.playhead >= total) {
+        if (state.loop) {
+          state.playhead = 0;
+          startSynthAudioForPlayhead();
+        } else {
+          state.playhead = total;
+          pausePlayback();
+          updatePlayheadUI();
+          renderFrame();
+          return;
+        }
+      }
+      syncMediaPlayback(true);
+      updatePlayheadUI();
+      renderFrame();
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function updatePlayIcon() {
+      document.getElementById("playIcon").setAttribute("data-lucide", state.isPlaying ? "pause" : "play");
+      lucide.createIcons();
+    }
+
+    function updatePlayheadUI() {
+      document.getElementById("playhead").style.left = `${state.playhead * state.zoom}px`;
+      document.getElementById("timeCurrent").textContent = formatTime(state.playhead);
+      document.getElementById("timeTotal").textContent = formatTime(getTotalDuration());
+    }
+
+    // =========================================================
+    // TIMELINE RENDERING & POINTER-EVENT INTERACTION (Touch + Mouse!)
+    // =========================================================
+    function renderTimeline() {
+      const total = Math.max(getTotalDuration() + 6, 18);
+      const width = Math.ceil(total * state.zoom);
+      document.getElementById("timelineInner").style.width = `${width}px`;
+
+      const rCanvas = document.getElementById("rulerCanvas");
+      rCanvas.width = width;
+      rCanvas.height = 26;
+      const rCtx = rCanvas.getContext("2d");
+      rCtx.clearRect(0, 0, width, 26);
+      rCtx.fillStyle = "#9ca3af";
+      rCtx.font = '10px "Inter", monospace';
+      rCtx.strokeStyle = "#3f3f4c";
+
+      const majorStep = state.zoom >= 100 ? 1 : state.zoom >= 50 ? 2 : 5;
+      for (let s = 0; s <= total; s++) {
+        const x = Math.round(s * state.zoom) + 0.5;
+        const isMajor = s % majorStep === 0;
+        rCtx.beginPath();
+        rCtx.moveTo(x, isMajor ? 10 : 18);
+        rCtx.lineTo(x, 26);
+        rCtx.stroke();
+        if (isMajor) {
+          const m = Math.floor(s / 60), sec = s % 60;
+          rCtx.fillText(`${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`, x + 4, 12);
+        }
+      }
+
+      for (const lane of ["text", "sticker", "video", "audio"]) {
+        const el = document.getElementById(`lane-${lane}`);
+        el.innerHTML = "";
+        for (const c of state.clips.filter(x => x.track === lane)) {
+          const div = document.createElement("div");
+          div.className = `tl-clip tl-clip-${c.type} ${c.id === state.selectedId ? "selected" : ""}`;
+          div.dataset.id = c.id;
+          div.style.left = `${c.start * state.zoom}px`;
+          div.style.width = `${Math.max(24, c.duration * state.zoom)}px`;
+
+          const label = c.type === "text" ? c.text : c.type === "sticker" ? `${c.emoji} ${c.name}` : c.name;
+          div.innerHTML = `
+            <div class="trim-handle trim-left" data-edge="left"></div>
+            <div class="px-3 text-[11px] font-medium text-white truncate pointer-events-none flex items-center gap-1.5">
+              ${c.transition && c.transition !== "none" ? '<span class="w-1.5 h-1.5 rounded-full bg-cyan-300 shrink-0"></span>' : ""}
+              <span class="truncate">${escapeHtml(label)}</span>
+            </div>
+            <div class="trim-handle trim-right" data-edge="right"></div>
+          `;
+          div.addEventListener("pointerdown", e => onClipPointerDown(e, c, div));
+          div.addEventListener("dblclick", () => {
+            state.selectedId = c.id;
+            if (window.innerWidth < 1024) openMobileSheet("inspector");
+            else renderAllInspectors();
+          });
+          el.appendChild(div);
+        }
+      }
+      updatePlayheadUI();
+    }
+
+    function snapValue(val, ignoreId) {
+      if (!state.snap) return val;
+      const threshold = 10 / state.zoom;
+      const targets = [0, state.playhead];
+      for (const c of state.clips) {
+        if (c.id === ignoreId) continue;
+        targets.push(c.start, c.start + c.duration);
+      }
+      for (const t of targets) {
+        if (Math.abs(val - t) <= threshold) return t;
+      }
+      return val;
+    }
+
+    function onClipPointerDown(e, clip, el) {
+      e.stopPropagation();
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      state.selectedId = clip.id;
+      const edge = e.target.dataset && e.target.dataset.edge;
+      const startX = e.clientX;
+      const origStart = clip.start;
+      const origDur = clip.duration;
+      const origOffset = clip.sourceOffset || 0;
+      let changed = false;
+
+      // Capture pointer on the element so fast finger drags never lose tracking
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+
+      // Visually highlight immediately without destroying the captured DOM node!
+      document.querySelectorAll(".tl-clip").forEach(n => n.classList.toggle("selected", n.dataset.id === clip.id));
+      renderAllInspectors();
+      renderFrame();
+
+      const onMove = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        const dx = ev.clientX - startX;
+        if (Math.abs(dx) < 2 && !changed) return;
+        changed = true;
+        const dt = dx / state.zoom;
+
+        if (edge === "left") {
+          let newStart = Math.max(0, Math.min(origStart + origDur - 0.3, origStart + dt));
+          newStart = snapValue(newStart, clip.id);
+          const diff = newStart - origStart;
+          clip.start = newStart;
+          clip.duration = Math.max(0.3, origDur - diff);
+          clip.sourceOffset = Math.max(0, origOffset + diff);
+        } else if (edge === "right") {
+          let newEnd = Math.max(origStart + 0.3, origStart + origDur + dt);
+          newEnd = snapValue(newEnd, clip.id);
+          clip.duration = Math.max(0.3, newEnd - origStart);
+        } else {
+          let newStart = Math.max(0, origStart + dt);
+          newStart = snapValue(newStart, clip.id);
+          const snappedEnd = snapValue(newStart + origDur, clip.id);
+          if (snappedEnd !== newStart + origDur) newStart = Math.max(0, snappedEnd - origDur);
+          clip.start = newStart;
+        }
+        // Fast inline style update (smooth 60fps on iPhone/iPad!)
+        el.style.left = `${clip.start * state.zoom}px`;
+        el.style.width = `${Math.max(24, clip.duration * state.zoom)}px`;
+        updatePlayheadUI();
+        renderFrame();
+      };
+
+      const onUp = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        el.removeEventListener("pointermove", onMove);
+        el.removeEventListener("pointerup", onUp);
+        el.removeEventListener("pointercancel", onUp);
+        if (changed) {
+          pushHistory();
+          renderTimeline();
+          renderAllInspectors();
+        }
+      };
+
+      el.addEventListener("pointermove", onMove);
+      el.addEventListener("pointerup", onUp);
+      el.addEventListener("pointercancel", onUp);
+    }
+
+    function scrubAtClientX(clientX) {
+      const rect = document.getElementById("timelineInner").getBoundingClientRect();
+      const x = Math.max(0, clientX - rect.left);
+      state.playhead = Math.min(getTotalDuration(), x / state.zoom);
+      updatePlayheadUI();
+      renderFrame();
+    }
+
+    function setupRulerScrub() {
+      const bindScrub = (target) => {
+        target.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          if (state.isPlaying) pausePlayback();
+          try { target.setPointerCapture(e.pointerId); } catch (err) {}
+          scrubAtClientX(e.clientX);
+          const onMove = (ev) => { if (ev.pointerId === e.pointerId) scrubAtClientX(ev.clientX); };
+          const onUp = (ev) => {
+            if (ev.pointerId !== e.pointerId) return;
+            target.removeEventListener("pointermove", onMove);
+            target.removeEventListener("pointerup", onUp);
+            target.removeEventListener("pointercancel", onUp);
+          };
+          target.addEventListener("pointermove", onMove);
+          target.addEventListener("pointerup", onUp);
+          target.addEventListener("pointercancel", onUp);
+        });
+      };
+      bindScrub(document.getElementById("timelineRuler"));
+      bindScrub(document.getElementById("playheadHandle"));
+    }
+
+    function setupCanvasDrag() {
+      const canvas = document.getElementById("previewCanvas");
+      let dragging = null;
+
+      canvas.addEventListener("pointerdown", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width;
+        const ny = (e.clientY - rect.top) / rect.height;
+        const t = state.playhead;
+
+        const candidates = state.clips
+          .filter(c => (c.track === "text" || c.track === "sticker") && t >= c.start && t < c.start + c.duration)
+          .reverse();
+
+        for (const c of candidates) {
+          if (Math.abs(nx - (c.x ?? 0.5)) < 0.24 && Math.abs(ny - (c.y ?? 0.5)) < 0.14) {
+            e.preventDefault();
+            try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+            state.selectedId = c.id;
+            dragging = { clip: c, id: e.pointerId, ox: nx - (c.x ?? 0.5), oy: ny - (c.y ?? 0.5), moved: false };
+            renderTimeline();
+            renderAllInspectors();
+            renderFrame();
+            return;
+          }
+        }
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!dragging || dragging.id !== e.pointerId) return;
+        const rect = canvas.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width;
+        const ny = (e.clientY - rect.top) / rect.height;
+        dragging.clip.x = Math.max(0.06, Math.min(0.94, nx - dragging.ox));
+        dragging.clip.y = Math.max(0.06, Math.min(0.94, ny - dragging.oy));
+        dragging.moved = true;
+        renderFrame();
+      });
+
+      const endDrag = (e) => {
+        if (!dragging || dragging.id !== e.pointerId) return;
+        if (dragging.moved) {
+          pushHistory();
+          renderAllInspectors();
+        }
+        dragging = null;
+      };
+      canvas.addEventListener("pointerup", endDrag);
+      canvas.addEventListener("pointercancel", endDrag);
+    }
+
+    // =========================================================
+    // EDITING ACTIONS
+    // =========================================================
+    function splitSelectedClip() {
+      const c = getClipById(state.selectedId);
+      if (!c) return showToast("請先選取一個片段");
+      const t = state.playhead;
+      if (t <= c.start + 0.15 || t >= c.start + c.duration - 0.15) {
+        return showToast("請將時間指標移至片段中間再分割");
+      }
+      const leftDur = t - c.start;
+      const rightClip = JSON.parse(JSON.stringify(c));
+      rightClip.id = uid(c.track[0]);
+      rightClip.start = t;
+      rightClip.duration = c.duration - leftDur;
+      rightClip.sourceOffset = (c.sourceOffset || 0) + leftDur * (c.speed || 1);
+      c.duration = leftDur;
+      state.clips.push(rightClip);
+      state.selectedId = rightClip.id;
+      pushHistory();
+      renderTimeline();
+      renderAllInspectors();
+      renderFrame();
+      showToast("已成功分割片段");
+    }
+
+    function duplicateSelectedClip() {
+      const c = getClipById(state.selectedId);
+      if (!c) return showToast("請先選取一個片段");
+      const copy = JSON.parse(JSON.stringify(c));
+      copy.id = uid(c.track[0]);
+      copy.start = c.start + c.duration + 0.1;
+      state.clips.push(copy);
+      state.selectedId = copy.id;
+      pushHistory();
+      renderTimeline();
+      renderAllInspectors();
+      renderFrame();
+      showToast("已複製片段");
+    }
+
+    function deleteSelectedClip() {
+      if (!state.selectedId) return showToast("請先選取要刪除的片段");
+      state.clips = state.clips.filter(c => c.id !== state.selectedId);
+      state.selectedId = state.clips[0] ? state.clips[0].id : null;
+      pushHistory();
+      renderTimeline();
+      renderAllInspectors();
+      renderFrame();
+      showToast("已刪除片段");
+    }
+
+    // =========================================================
+    // SHARED DRAWER & INSPECTOR BUILDERS (Desktop + Mobile Sheet)
+    // =========================================================
+    function buildDrawerMarkup(tab) {
+      if (tab === "media") {
+        return `
+          <button data-action="upload" class="w-full py-3 rounded-xl border border-dashed border-cyan-500/60 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="upload-cloud" class="w-4 h-4"></i> 上傳影片 / 圖片 / 音訊
+          </button>
+          <div class="text-[11px] font-semibold text-zinc-400 pt-1">媒體庫素材（點 + 加入軌道）</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+            ${state.mediaLibrary.map(m => `
+              <div class="card rounded-xl p-2 flex items-center gap-2.5 transition">
+                <div class="w-12 h-9 rounded-lg shrink-0 flex items-center justify-center text-[10px] font-bold text-white" style="background:${getMediaThumbBg(m)}">
+                  ${m.type === "audio" ? "♪" : m.type === "image" ? "IMG" : "HD"}
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-xs text-zinc-100 truncate font-medium">${escapeHtml(m.name)}</div>
+                  <div class="text-[10px] text-zinc-500">${m.duration.toFixed(1)} 秒</div>
+                </div>
+                <button data-add-media="${m.id}" class="p-2 rounded-lg bg-white/10 hover:bg-cyan-500 hover:text-black text-white transition">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+      if (tab === "text") {
+        return `
+          <div class="text-[11px] font-semibold text-zinc-400">文字與字幕預設樣式</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+            ${TEXT_PRESETS.map((p, idx) => `
+              <button data-add-text="${idx}" class="card rounded-xl p-3 text-left transition flex items-center justify-between gap-2 group">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-white">${p.name}</div>
+                  <div class="text-[10px] text-zinc-400 mt-0.5 truncate">${p.text}</div>
+                </div>
+                <span class="p-1.5 rounded-lg bg-white/10 group-hover:bg-cyan-500 group-hover:text-black transition shrink-0">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                </span>
+              </button>
+            `).join("")}
+          </div>
+        `;
+      }
+      if (tab === "filters") {
+        return `
+          <div class="text-[11px] font-semibold text-zinc-400">套用濾鏡至選取的主畫面片段</div>
+          <div class="grid grid-cols-3 lg:grid-cols-2 gap-2">
+            ${FILTERS.map(f => `
+              <button data-filter="${f.id}" class="card rounded-xl overflow-hidden text-left transition hover:border-cyan-400">
+                <div class="h-12 w-full" style="background:${f.preview}"></div>
+                <div class="px-2 py-1.5 text-[11px] text-zinc-200 text-center">${f.name}</div>
+              </button>
+            `).join("")}
+          </div>
+        `;
+      }
+      if (tab === "stickers") {
+        return `
+          <div class="text-[11px] font-semibold text-zinc-400">點擊貼圖加入畫面</div>
+          <div class="grid grid-cols-6 sm:grid-cols-8 lg:grid-cols-4 gap-2">
+            ${STICKERS.map(em => `
+              <button data-sticker="${em}" class="card aspect-square rounded-xl text-2xl flex items-center justify-center active:scale-95 transition">${em}</button>
+            `).join("")}
+          </div>
+        `;
+      }
+      if (tab === "audio") {
+        return `
+          <div class="text-[11px] font-semibold text-zinc-400">內建合成音樂與音效</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+            ${AUDIO_PRESETS.map(a => `
+              <div class="card rounded-xl p-2.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-medium text-white truncate">${a.name}</div>
+                  <div class="text-[10px] text-zinc-500">${a.duration} 秒</div>
+                </div>
+                <button data-add-audio="${a.id}" class="p-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-black transition">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+      return `
+        <div class="text-[11px] font-semibold text-zinc-400">套用進場轉場至選取影片</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+          ${TRANSITIONS.map(tr => `
+            <button data-trans="${tr.id}" class="card rounded-xl p-2.5 text-left transition hover:border-cyan-400">
+              <div class="text-xs font-semibold text-white">${tr.name}</div>
+              <div class="text-[10px] text-zinc-400 mt-0.5">${tr.desc}</div>
+            </button>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function bindDrawerEvents(container, isMobile) {
+      const up = container.querySelector('[data-action="upload"]');
+      if (up) up.addEventListener("click", () => document.getElementById("mediaFileInput").click());
+
+      container.querySelectorAll("[data-add-media]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          addMediaToTimeline(btn.dataset.addMedia);
+          if (isMobile) closeMobileSheet();
+        });
+      });
+      container.querySelectorAll("[data-add-text]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const p = TEXT_PRESETS[Number(btn.dataset.addText)];
+          const clip = {
+            id: uid("t"), track: "text", type: "text", name: p.name, text: p.text,
+            start: state.playhead, duration: 3.0, x: 0.5, y: p.y, fontSize: p.fontSize,
+            color: p.color, bgEnabled: p.bgEnabled, bgColor: p.bgColor,
+            bold: p.bold, stroke: p.stroke, animation: p.animation, opacity: 1
+          };
+          state.clips.push(clip);
+          state.selectedId = clip.id;
+          pushHistory(); renderTimeline(); renderAllInspectors(); renderFrame();
+          showToast(`已新增文字：${p.name}`);
+          if (isMobile) openMobileSheet("inspector");
+        });
+      });
+      container.querySelectorAll("[data-filter]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const c = getClipById(state.selectedId);
+          if (!c || c.track !== "video") return showToast("請先在時間軸點選一個主畫面片段");
+          c.filter = btn.dataset.filter;
+          pushHistory(); renderAllInspectors(); renderFrame();
+          showToast(`已套用濾鏡：${FILTERS.find(f => f.id === c.filter).name}`);
+        });
+      });
+      container.querySelectorAll("[data-sticker]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const em = btn.dataset.sticker;
+          const clip = {
+            id: uid("s"), track: "sticker", type: "sticker", name: `貼圖 ${em}`,
+            emoji: em, start: state.playhead, duration: 3.0, x: 0.5, y: 0.5, size: 70, rotation: 0, opacity: 1
+          };
+          state.clips.push(clip);
+          state.selectedId = clip.id;
+          pushHistory(); renderTimeline(); renderAllInspectors(); renderFrame();
+          showToast(`已加入貼圖 ${em}`);
+          if (isMobile) closeMobileSheet();
+        });
+      });
+      container.querySelectorAll("[data-add-audio]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const a = AUDIO_PRESETS.find(x => x.id === btn.dataset.addAudio);
+          const clip = {
+            id: uid("a"), track: "audio", type: "audio", name: a.name,
+            synthId: a.id, mode: a.mode, bpm: a.bpm || 90,
+            start: state.playhead, duration: a.duration, sourceOffset: 0, volume: 0.55
+          };
+          state.clips.push(clip);
+          state.selectedId = clip.id;
+          pushHistory(); renderTimeline(); renderAllInspectors();
+          showToast(`已加入音訊：${a.name}`);
+          if (isMobile) closeMobileSheet();
+        });
+      });
+      container.querySelectorAll("[data-trans]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const c = getClipById(state.selectedId);
+          if (!c || c.track !== "video") return showToast("請先在時間軸點選一個主畫面片段");
+          c.transition = btn.dataset.trans;
+          pushHistory(); renderTimeline(); renderAllInspectors(); renderFrame();
+          showToast(`已套用轉場：${TRANSITIONS.find(t => t.id === c.transition).name}`);
+        });
+      });
+    }
+
+    function renderDesktopDrawer() {
+      const box = document.getElementById("drawerContentDesktop");
+      document.querySelectorAll(".nav-tab").forEach(btn => {
+        btn.classList.toggle("nav-tab-active", btn.dataset.tab === state.activeTab);
+      });
+      box.innerHTML = buildDrawerMarkup(state.activeTab);
+      bindDrawerEvents(box, false);
+      lucide.createIcons();
+    }
+
+    function getMediaThumbBg(m) {
+      if (m.theme === "sunset") return "linear-gradient(135deg,#be185d,#f97316)";
+      if (m.theme === "starry") return "linear-gradient(135deg,#0f172a,#0d9488)";
+      if (m.theme === "cyber") return "linear-gradient(135deg,#7e22ce,#06b6d4)";
+      if (m.theme === "pastel") return "linear-gradient(135deg,#f472b6,#60a5fa)";
+      if (m.type === "audio") return "linear-gradient(135deg,#15803d,#22c55e)";
+      return "linear-gradient(135deg,#334155,#6366f1)";
+    }
+
+    function addMediaToTimeline(mediaId) {
+      const m = state.mediaLibrary.find(x => x.id === mediaId);
+      if (!m) return;
+      const track = m.type === "audio" ? "audio" : "video";
+      const endOfTrack = state.clips.filter(c => c.track === track).reduce((max, c) => Math.max(max, c.start + c.duration), 0);
+      const clip = track === "audio"
+        ? { id: uid("a"), track: "audio", type: "audio", mediaId: m.id, name: m.name, start: state.playhead, duration: m.duration, sourceOffset: 0, volume: 0.8 }
+        : {
+            id: uid("v"), track: "video", type: m.type, mediaId: m.id, name: m.name,
+            start: endOfTrack, duration: m.duration, sourceOffset: 0,
+            scale: 1, x: 0, y: 0, rotation: 0, opacity: 1, flipX: false, volume: 1, speed: 1,
+            filter: "none", brightness: 100, contrast: 100, saturate: 100, transition: "fade"
+          };
+      state.clips.push(clip);
+      state.selectedId = clip.id;
+      pushHistory(); renderTimeline(); renderAllInspectors(); renderFrame();
+      showToast(`已加入 ${m.name}`);
+    }
+
+    document.getElementById("mediaFileInput").addEventListener("change", (e) => {
+      for (const file of Array.from(e.target.files || [])) {
+        const url = URL.createObjectURL(file);
+        const id = uid("m");
+        if (file.type.startsWith("video/")) {
+          const v = document.createElement("video");
+          v.src = url;
+          v.preload = "metadata";
+          v.muted = true;
+          v.playsInline = true;
+          v.setAttribute("playsinline", "");
+          v.setAttribute("webkit-playsinline", "");
+          v.onloadedmetadata = () => {
+            mediaElements[id] = v;
+            state.mediaLibrary.unshift({ id, name: file.name, type: "video", duration: Math.max(0.5, v.duration || 5), url });
+            renderDesktopDrawer();
+            if (state.mobileSheetMode === "media") openMobileSheet("media");
+            showToast(`已匯入影片：${file.name}`);
+          };
+        } else if (file.type.startsWith("image/")) {
+          const img = new Image();
+          img.src = url;
+          img.onload = () => {
+            mediaElements[id] = img;
+            state.mediaLibrary.unshift({ id, name: file.name, type: "image", duration: 4.0, url });
+            renderDesktopDrawer();
+            if (state.mobileSheetMode === "media") openMobileSheet("media");
+            showToast(`已匯入圖片：${file.name}`);
+          };
+        } else if (file.type.startsWith("audio/")) {
+          const aud = new Audio(url);
+          aud.preload = "metadata";
+          aud.onloadedmetadata = () => {
+            mediaElements[id] = aud;
+            state.mediaLibrary.unshift({ id, name: file.name, type: "audio", duration: Math.max(1, aud.duration || 5), url });
+            renderDesktopDrawer();
+            if (state.mobileSheetMode === "media") openMobileSheet("media");
+            showToast(`已匯入音訊：${file.name}`);
+          };
+        }
+      }
+      e.target.value = "";
+    });
+
+    // =========================================================
+    // INSPECTOR BUILDER
+    // =========================================================
+    function buildInspectorContent(prefix, body) {
+      const c = getClipById(state.selectedId);
+      if (!c) {
+        body.innerHTML = `
+          <div class="space-y-3">
+            <div>
+              <label class="text-zinc-400 block mb-1">畫布背景色</label>
+              <input id="${prefix}BgColor" type="color" value="${state.bgColor}" class="w-full h-9 rounded-lg cursor-pointer bg-transparent border border-[#2f2f3c]" />
+            </div>
+            <div class="p-3 rounded-xl bg-white/5 text-zinc-400 leading-relaxed">
+              點選時間軸上的任何片段（文字、貼圖、影片或音訊），即可調整大小、顏色、濾鏡、轉場與音量。
+            </div>
+          </div>
+        `;
+        body.querySelector(`#${prefix}BgColor`).addEventListener("input", e => {
+          state.bgColor = e.target.value; renderFrame();
+        });
+        return "專案設定";
+      }
+
+      if (c.track === "video") {
+        body.innerHTML = `
+          ${sliderHTML(prefix + "Scale", "縮放", c.scale * 100, 50, 220, "%")}
+          ${sliderHTML(prefix + "Opacity", "不透明度", Math.round((c.opacity ?? 1) * 100), 10, 100, "%")}
+          ${sliderHTML(prefix + "Rotate", "旋轉角度", c.rotation || 0, -180, 180, "°")}
+          ${sliderHTML(prefix + "Speed", "播放速度", (c.speed || 1) * 100, 50, 200, "%")}
+          <div class="border-t border-[#262632] pt-3 space-y-2.5">
+            <div class="font-semibold text-zinc-300">調色與濾鏡</div>
+            <select id="${prefix}Filter" class="w-full bg-[#111115] border border-[#2f2f3c] rounded-lg px-2.5 py-2 text-zinc-200 outline-none">
+              ${FILTERS.map(f => `<option value="${f.id}" ${c.filter === f.id ? "selected" : ""}>${f.name}</option>`).join("")}
+            </select>
+            ${sliderHTML(prefix + "Bright", "亮度", c.brightness ?? 100, 40, 160, "%")}
+            ${sliderHTML(prefix + "Contrast", "對比", c.contrast ?? 100, 40, 160, "%")}
+            ${sliderHTML(prefix + "Sat", "飽和度", c.saturate ?? 100, 0, 200, "%")}
+          </div>
+          <div class="border-t border-[#262632] pt-3 space-y-2">
+            <div class="font-semibold text-zinc-300">進場轉場</div>
+            <select id="${prefix}Trans" class="w-full bg-[#111115] border border-[#2f2f3c] rounded-lg px-2.5 py-2 text-zinc-200 outline-none">
+              ${TRANSITIONS.map(tr => `<option value="${tr.id}" ${c.transition === tr.id ? "selected" : ""}>${tr.name}</option>`).join("")}
+            </select>
+          </div>
+          <button id="${prefix}FlipX" class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-200 transition border border-[#2f2f3c]">
+            ${c.flipX ? "✓ 已水平翻轉" : "水平翻轉畫面"}
+          </button>
+        `;
+        bindSlider(body, prefix + "Scale", v => { c.scale = v / 100; renderFrame(); });
+        bindSlider(body, prefix + "Opacity", v => { c.opacity = v / 100; renderFrame(); });
+        bindSlider(body, prefix + "Rotate", v => { c.rotation = v; renderFrame(); });
+        bindSlider(body, prefix + "Speed", v => { c.speed = v / 100; });
+        bindSlider(body, prefix + "Bright", v => { c.brightness = v; renderFrame(); });
+        bindSlider(body, prefix + "Contrast", v => { c.contrast = v; renderFrame(); });
+        bindSlider(body, prefix + "Sat", v => { c.saturate = v; renderFrame(); });
+        body.querySelector(`#${prefix}Filter`).addEventListener("change", e => { c.filter = e.target.value; pushHistory(); renderFrame(); });
+        body.querySelector(`#${prefix}Trans`).addEventListener("change", e => { c.transition = e.target.value; pushHistory(); renderTimeline(); renderFrame(); });
+        body.querySelector(`#${prefix}FlipX`).addEventListener("click", () => { c.flipX = !c.flipX; pushHistory(); renderAllInspectors(); renderFrame(); });
+        return `畫面：${c.name}`;
+      }
+
+      if (c.track === "text") {
+        body.innerHTML = `
+          <div>
+            <label class="text-zinc-400 block mb-1">文字內容</label>
+            <textarea id="${prefix}Text" rows="3" class="w-full bg-[#111115] border border-[#2f2f3c] rounded-xl px-3 py-2 text-white outline-none focus:border-cyan-500 resize-none">${escapeHtml(c.text)}</textarea>
+          </div>
+          ${sliderHTML(prefix + "FontSize", "字體大小", c.fontSize || 42, 18, 100, "px")}
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-zinc-400 block mb-1">文字顏色</label>
+              <input id="${prefix}Color" type="color" value="${c.color || "#ffffff"}" class="w-full h-9 rounded-lg cursor-pointer bg-transparent border border-[#2f2f3c]" />
+            </div>
+            <div>
+              <label class="text-zinc-400 block mb-1">底框顏色</label>
+              <input id="${prefix}BgBox" type="color" value="${c.bgColor || "#000000"}" class="w-full h-9 rounded-lg cursor-pointer bg-transparent border border-[#2f2f3c]" />
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button id="${prefix}Bold" class="flex-1 py-2 rounded-lg border ${c.bold ? "border-cyan-400 bg-cyan-500/20 text-cyan-200" : "border-[#2f2f3c] text-zinc-400"}">粗體</button>
+            <button id="${prefix}Stroke" class="flex-1 py-2 rounded-lg border ${c.stroke ? "border-cyan-400 bg-cyan-500/20 text-cyan-200" : "border-[#2f2f3c] text-zinc-400"}">黑邊</button>
+            <button id="${prefix}BgToggle" class="flex-1 py-2 rounded-lg border ${c.bgEnabled ? "border-cyan-400 bg-cyan-500/20 text-cyan-200" : "border-[#2f2f3c] text-zinc-400"}">底框</button>
+          </div>
+          <div>
+            <label class="text-zinc-400 block mb-1">進場動畫</label>
+            <select id="${prefix}Anim" class="w-full bg-[#111115] border border-[#2f2f3c] rounded-lg px-2.5 py-2 text-zinc-200 outline-none">
+              <option value="none" ${c.animation === "none" ? "selected" : ""}>無動畫</option>
+              <option value="fade" ${c.animation === "fade" ? "selected" : ""}>淡入</option>
+              <option value="slideUp" ${c.animation === "slideUp" ? "selected" : ""}>向上滑入</option>
+              <option value="pop" ${c.animation === "pop" ? "selected" : ""}>彈跳放大</option>
+            </select>
+          </div>
+        `;
+        body.querySelector(`#${prefix}Text`).addEventListener("input", e => { c.text = e.target.value; renderTimeline(); renderFrame(); });
+        bindSlider(body, prefix + "FontSize", v => { c.fontSize = v; renderFrame(); });
+        body.querySelector(`#${prefix}Color`).addEventListener("input", e => { c.color = e.target.value; renderFrame(); });
+        body.querySelector(`#${prefix}BgBox`).addEventListener("input", e => { c.bgColor = e.target.value; renderFrame(); });
+        body.querySelector(`#${prefix}Bold`).addEventListener("click", () => { c.bold = !c.bold; pushHistory(); renderAllInspectors(); renderFrame(); });
+        body.querySelector(`#${prefix}Stroke`).addEventListener("click", () => { c.stroke = !c.stroke; pushHistory(); renderAllInspectors(); renderFrame(); });
+        body.querySelector(`#${prefix}BgToggle`).addEventListener("click", () => { c.bgEnabled = !c.bgEnabled; pushHistory(); renderAllInspectors(); renderFrame(); });
+        body.querySelector(`#${prefix}Anim`).addEventListener("change", e => { c.animation = e.target.value; pushHistory(); renderFrame(); });
+        return "文字屬性";
+      }
+
+      if (c.track === "sticker") {
+        body.innerHTML = `
+          ${sliderHTML(prefix + "StSize", "大小", c.size || 68, 28, 160, "px")}
+          ${sliderHTML(prefix + "StRot", "旋轉", c.rotation || 0, -180, 180, "°")}
+          ${sliderHTML(prefix + "StOp", "不透明度", Math.round((c.opacity ?? 1) * 100), 10, 100, "%")}
+        `;
+        bindSlider(body, prefix + "StSize", v => { c.size = v; renderFrame(); });
+        bindSlider(body, prefix + "StRot", v => { c.rotation = v; renderFrame(); });
+        bindSlider(body, prefix + "StOp", v => { c.opacity = v / 100; renderFrame(); });
+        return "貼圖屬性";
+      }
+
+      body.innerHTML = `
+        ${sliderHTML(prefix + "Vol", "音量", Math.round((c.volume ?? 0.5) * 100), 0, 100, "%")}
+        <div class="p-3 rounded-xl bg-white/5 text-zinc-400">
+          提示：按下播放鈕或空白鍵即可即時試聽混音效果。
+        </div>
+      `;
+      bindSlider(body, prefix + "Vol", v => { c.volume = v / 100; });
+      return `音訊：${c.name}`;
+    }
+
+    function sliderHTML(id, label, val, min, max, unit) {
+      return `
+        <div>
+          <div class="flex justify-between text-[11px] mb-1.5">
+            <span class="text-zinc-400">${label}</span>
+            <span id="${id}_val" class="text-cyan-300 font-mono">${Math.round(val)}${unit}</span>
+          </div>
+          <input id="${id}" type="range" min="${min}" max="${max}" value="${Math.round(val)}" data-unit="${unit}" class="w-full" />
+        </div>
+      `;
+    }
+
+    function bindSlider(container, id, cb) {
+      const el = container.querySelector(`#${id}`);
+      const valEl = container.querySelector(`#${id}_val`);
+      if (!el) return;
+      el.addEventListener("input", () => {
+        const v = Number(el.value);
+        if (valEl) valEl.textContent = `${v}${el.dataset.unit || ""}`;
+        cb(v);
+      });
+      el.addEventListener("change", () => pushHistory());
+    }
+
+    function renderAllInspectors() {
+      const deskTitle = buildInspectorContent("d_", document.getElementById("inspectorBodyDesktop"));
+      document.getElementById("inspectorTitleDesktop").textContent = deskTitle;
+      if (state.mobileSheetMode === "inspector") {
+        const mTitle = buildInspectorContent("m_", document.getElementById("mobileSheetBody"));
+        document.getElementById("mobileSheetTitle").textContent = mTitle;
+      }
+    }
+
+    // Mobile Bottom Sheet controls
+    function openMobileSheet(mode) {
+      state.mobileSheetMode = mode;
+      const body = document.getElementById("mobileSheetBody");
+      if (mode === "inspector") {
+        const t = buildInspectorContent("m_", body);
+        document.getElementById("mobileSheetTitle").textContent = t;
+      } else {
+        state.activeTab = mode;
+        document.getElementById("mobileSheetTitle").textContent = TAB_LABELS[mode] || mode;
+        body.innerHTML = buildDrawerMarkup(mode);
+        bindDrawerEvents(body, true);
+      }
+      document.getElementById("sheetBackdrop").classList.add("open");
+      document.getElementById("mobileSheet").classList.add("open");
+      lucide.createIcons();
+    }
+
+    function closeMobileSheet() {
+      state.mobileSheetMode = null;
+      document.getElementById("sheetBackdrop").classList.remove("open");
+      document.getElementById("mobileSheet").classList.remove("open");
+    }
+
+    // =========================================================
+    // EXPORT (Smart MP4 for iPhone/iPad + WebM for Desktop)
+    // =========================================================
+    function downloadText(text, filename, mime) {
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportSRT() {
+      const texts = state.clips.filter(c => c.track === "text").sort((a, b) => a.start - b.start);
+      if (!texts.length) return showToast("目前時間軸上沒有任何文字片段");
+      const content = texts.map((c, idx) =>
+        `${idx + 1}\n${formatSRTTime(c.start)} --> ${formatSRTTime(c.start + c.duration)}\n${c.text}\n`
+      ).join("\n");
+      downloadText(content, `${state.title || "subtitles"}.srt`, "text/plain;charset=utf-8");
+      showToast("已匯出 SRT 字幕檔");
+    }
+
+    async function startVideoExport() {
+      pausePlayback();
+      const best = detectBestExportMime();
+      if (!best) {
+        document.getElementById("exportSettings").classList.add("hidden");
+        document.getElementById("exportProgress").classList.remove("hidden");
+        document.getElementById("exportStatusText").textContent = "目前瀏覽器不支援直接錄製匯出，請使用 Chrome、Edge 或更新版 Safari。";
+        return;
+      }
+
+      const canvas = document.getElementById("previewCanvas");
+      const fps = Number(document.getElementById("exportFPS").value) || 30;
+      const total = getTotalDuration();
+      const filename = `${document.getElementById("exportFilename").value.trim() || "cutstudio_video"}.${best.ext}`;
+
+      document.getElementById("exportSettings").classList.add("hidden");
+      document.getElementById("exportProgress").classList.remove("hidden");
+      document.getElementById("exportDownloadWrap").classList.add("hidden");
+      document.getElementById("exportStatusText").textContent = `正在合成影片 (${best.ext.toUpperCase()})...`;
+
+      let stream;
+      try { stream = canvas.captureStream(fps); }
+      catch (err) {
+        document.getElementById("exportStatusText").textContent = "無法擷取畫布影片流，請更換瀏覽器重試";
+        return;
+      }
+
+      const chunks = [];
+      const opts = best.mime ? { mimeType: best.mime, videoBitsPerSecond: 4500000 } : {};
+      const recorder = new MediaRecorder(stream, opts);
+      recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        isExporting = false;
+        const blob = new Blob(chunks, { type: best.mime || `video/${best.ext}` });
+        const url = URL.createObjectURL(blob);
+        const link = document.getElementById("exportDownloadLink");
+        link.href = url;
+        link.download = filename;
+        link.innerHTML = `<i data-lucide="download" class="w-4 h-4"></i> 下載影片 (.${best.ext})`;
+        document.getElementById("exportStatusText").textContent = "影片匯出完成！";
+        document.getElementById("exportBar").style.width = "100%";
+        document.getElementById("exportPercent").textContent = "100%";
+        document.getElementById("exportDownloadWrap").classList.remove("hidden");
+        lucide.createIcons();
+        renderFrame();
+      };
+
+      isExporting = true;
+      state.playhead = 0;
+      renderFrame();
+      recorder.start();
+
+      const startT = performance.now();
+      const step = () => {
+        if (!isExporting) return;
+        const elapsed = (performance.now() - startT) / 1000;
+        if (elapsed >= total) {
+          state.playhead = total; renderFrame(); recorder.stop(); return;
+        }
+        state.playhead = elapsed;
+        renderFrame(); updatePlayheadUI();
+        const pct = Math.min(99, Math.round((elapsed / total) * 100));
+        document.getElementById("exportBar").style.width = `${pct}%`;
+        document.getElementById("exportPercent").textContent = `${pct}%`;
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+
+    // =========================================================
+    // GLOBAL UI BINDINGS
+    // =========================================================
+    function syncAllUI() {
+      document.getElementById("projectTitle").value = state.title;
+      document.getElementById("aspectSelect").value = state.aspect;
+      resizePreviewCanvas();
+      renderDesktopDrawer();
+      renderTimeline();
+      renderAllInspectors();
+      updateUndoRedoButtons();
+    }
+
+    document.querySelectorAll(".nav-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.activeTab = btn.dataset.tab;
+        renderDesktopDrawer();
+      });
+    });
+
+    document.querySelectorAll(".m-nav-tab").forEach(btn => {
+      btn.addEventListener("click", () => openMobileSheet(btn.dataset.mobileTab));
+    });
+    document.getElementById("btnCloseSheet").addEventListener("click", closeMobileSheet);
+    document.getElementById("sheetBackdrop").addEventListener("click", closeMobileSheet);
+
+    document.getElementById("projectTitle").addEventListener("change", e => {
+      state.title = e.target.value.trim() || "未命名短影音專案";
+      pushHistory();
+    });
+    document.getElementById("aspectSelect").addEventListener("change", e => {
+      state.aspect = e.target.value; pushHistory(); resizePreviewCanvas();
+    });
+
+    document.getElementById("btnUndo").addEventListener("click", undo);
+    document.getElementById("btnRedo").addEventListener("click", redo);
+    document.getElementById("btnPlayPause").addEventListener("click", togglePlay);
+    document.getElementById("btnJumpStart").addEventListener("click", () => { pausePlayback(); state.playhead = 0; updatePlayheadUI(); renderFrame(); });
+    document.getElementById("btnJumpEnd").addEventListener("click", () => { pausePlayback(); state.playhead = getTotalDuration(); updatePlayheadUI(); renderFrame(); });
+    document.getElementById("btnLoop").addEventListener("click", e => {
+      state.loop = !state.loop;
+      e.currentTarget.classList.toggle("text-cyan-400", state.loop);
+      showToast(state.loop ? "已開啟循環播放" : "已關閉循環播放");
+    });
+    document.getElementById("btnMute").addEventListener("click", () => {
+      state.muted = !state.muted;
+      document.getElementById("muteIcon").setAttribute("data-lucide", state.muted ? "volume-x" : "volume-2");
+      lucide.createIcons();
+      if (state.muted) stopSynthAudio();
+      syncMediaPlayback(state.isPlaying);
+    });
+    document.getElementById("playbackRate").addEventListener("change", e => {
+      state.playbackRate = Number(e.target.value) || 1;
+    });
+
+    document.getElementById("btnSplit").addEventListener("click", splitSelectedClip);
+    document.getElementById("btnDuplicate").addEventListener("click", duplicateSelectedClip);
+    document.getElementById("btnDelete").addEventListener("click", deleteSelectedClip);
+    document.getElementById("btnSnap").addEventListener("click", e => {
+      state.snap = !state.snap;
+      e.currentTarget.classList.toggle("bg-cyan-500/15", state.snap);
+      e.currentTarget.classList.toggle("text-cyan-300", state.snap);
+      e.currentTarget.classList.toggle("text-zinc-500", !state.snap);
+    });
+
+    document.getElementById("zoomSlider").addEventListener("input", e => {
+      state.zoom = Number(e.target.value); renderTimeline();
+    });
+    document.getElementById("btnZoomOut").addEventListener("click", () => {
+      state.zoom = Math.max(25, state.zoom - 15);
+      document.getElementById("zoomSlider").value = state.zoom; renderTimeline();
+    });
+    document.getElementById("btnZoomIn").addEventListener("click", () => {
+      state.zoom = Math.min(200, state.zoom + 15);
+      document.getElementById("zoomSlider").value = state.zoom; renderTimeline();
+    });
+    document.getElementById("btnZoomFit").addEventListener("click", () => {
+      const avail = document.getElementById("timelineScroll").clientWidth - 36;
+      state.zoom = Math.max(25, Math.min(200, Math.floor(avail / Math.max(4, getTotalDuration()))));
+      document.getElementById("zoomSlider").value = state.zoom; renderTimeline();
+    });
+
+    // Export Modal
+    document.getElementById("btnOpenExport").addEventListener("click", () => {
+      pausePlayback();
+      const best = detectBestExportMime();
+      document.getElementById("exportFormatHint").innerHTML = best
+        ? `偵測到您的裝置支援 <strong class="text-cyan-300">${best.label}</strong>，影片將於本機端即時合成，不上傳任何素材。`
+        : `目前瀏覽器可能不支援直接匯出影片，建議使用最新版 Safari、Chrome 或 Edge。`;
+      document.getElementById("exportSettings").classList.remove("hidden");
+      document.getElementById("exportProgress").classList.add("hidden");
+      document.getElementById("exportFilename").value = state.title || "cutstudio_video";
+      document.getElementById("exportModal").classList.remove("hidden");
+    });
+    document.getElementById("btnCloseExport").addEventListener("click", () => { isExporting = false; document.getElementById("exportModal").classList.add("hidden"); });
+    document.getElementById("btnCancelExport").addEventListener("click", () => { document.getElementById("exportModal").classList.add("hidden"); });
+    document.getElementById("btnStartExport").addEventListener("click", startVideoExport);
+    document.getElementById("btnExportSRT").addEventListener("click", exportSRT);
+
+    // Save / Load Project JSON
+    const saveJSON = () => {
+      const payload = JSON.stringify({ title: state.title, aspect: state.aspect, bgColor: state.bgColor, clips: state.clips }, null, 2);
+      downloadText(payload, `${state.title || "project"}.cutstudio.json`, "application/json");
+      showToast("已下載專案檔");
+    };
+    document.getElementById("btnSaveJSON").addEventListener("click", saveJSON);
+    document.getElementById("btnLoadJSON").addEventListener("click", () => document.getElementById("projectFileInput").click());
+    document.getElementById("projectFileInput").addEventListener("change", (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data.clips)) {
+            state.title = data.title || state.title;
+            state.aspect = data.aspect || state.aspect;
+            state.bgColor = data.bgColor || "#000000";
+            state.clips = data.clips;
+            state.selectedId = state.clips[0] ? state.clips[0].id : null;
+            pushHistory(); syncAllUI(); showToast("專案已載入成功");
+          }
+        } catch (err) { showToast("專案檔格式錯誤"); }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    // Mobile More Modal
+    document.getElementById("btnMoreMobile").addEventListener("click", () => document.getElementById("moreModal").classList.remove("hidden"));
+    document.getElementById("btnCloseMore").addEventListener("click", () => document.getElementById("moreModal").classList.add("hidden"));
+    document.getElementById("mBtnExportSRT").addEventListener("click", () => { document.getElementById("moreModal").classList.add("hidden"); exportSRT(); });
+    document.getElementById("mBtnSaveJSON").addEventListener("click", () => { document.getElementById("moreModal").classList.add("hidden"); saveJSON(); });
+    document.getElementById("mBtnLoadJSON").addEventListener("click", () => { document.getElementById("moreModal").classList.add("hidden"); document.getElementById("projectFileInput").click(); });
+    document.getElementById("mBtnShortcuts").addEventListener("click", () => { document.getElementById("moreModal").classList.add("hidden"); document.getElementById("shortcutsModal").classList.remove("hidden"); });
+
+    // Shortcuts Modal
+    document.getElementById("btnShortcuts").addEventListener("click", () => document.getElementById("shortcutsModal").classList.remove("hidden"));
+    document.getElementById("btnCloseShortcuts").addEventListener("click", () => document.getElementById("shortcutsModal").classList.add("hidden"));
+
+    // Keyboard Shortcuts (Win11 NB / iPad with Keyboard)
+    window.addEventListener("keydown", (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+      if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+      else if (e.key === "s" || e.key === "S") { e.preventDefault(); splitSelectedClip(); }
+      else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSelectedClip(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        state.playhead = Math.max(0, state.playhead - 0.2);
+        updatePlayheadUI(); renderFrame();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        state.playhead = Math.min(getTotalDuration(), state.playhead + 0.2);
+        updatePlayheadUI(); renderFrame();
+      }
+    });
+
+    window.addEventListener("resize", resizePreviewCanvas);
+    window.addEventListener("orientationchange", () => setTimeout(resizePreviewCanvas, 200));
+
+    window.addEventListener("load", () => {
+      initDefaultProject();
+      setupRulerScrub();
+      setupCanvasDrag();
+      syncAllUI();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
